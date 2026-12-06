@@ -1108,7 +1108,8 @@ function FileUploadDialog({ preset, onClose, vendorId, onChanged, properties: ex
       footer={({ requestClose }) => (
         // 狭い画面ではボタンを次の行へ回す（Modal の footer は折り返さない横並びなので、ここで包む）。
         // 包まないと 390 幅で「要確認 n行」が幅 0 まで押されて1文字ずつ縦に折り返し、ボタンの文字も3段になっていた
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 [&>button]:whitespace-nowrap">
+        // スマホ幅（640px 未満）だけボタンを指で押せる高さ 44px 以上にする（ui-japanese 15。768 幅以上は今までどおり詰める）
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 [&>button]:whitespace-nowrap max-sm:[&>button]:min-h-11">
           <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 text-xs">
             {reviewCount > 0 && !submitting && <span className="whitespace-nowrap text-red-700">要確認 {reviewCount}行</span>}
             {submitError && !submitting && (
