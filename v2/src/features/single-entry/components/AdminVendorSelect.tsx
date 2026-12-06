@@ -19,11 +19,12 @@ interface AdminVendorSelectProps {
 export function AdminVendorSelect({ vendors, value, onChange, children }: AdminVendorSelectProps) {
   return (
     <div className="inline-flex items-center gap-2 rounded-md border-2 border-amber-400 bg-amber-50 px-2 py-1">
-      <span className="rounded bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-gray-900 whitespace-nowrap">
+      {/* 見出しは 1536 幅未満で隠す（ヘッダーに入りきらないため。読み上げ名は Combobox の aria-label にある） */}
+      <span className="rounded bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-gray-900 whitespace-nowrap max-2xl:hidden">
         保守会社
       </span>
       {/* 40社あり、社名の先頭が「㈱」「株式会社」だとプルダウンの頭出しが効かないので、検索付きにする */}
-      <div className="w-[12rem] 2xl:w-[20rem]">
+      <div className="w-[9rem] xl:w-[12rem] 2xl:w-[20rem]">
         <Combobox
           aria-label="保守会社"
           value={value}

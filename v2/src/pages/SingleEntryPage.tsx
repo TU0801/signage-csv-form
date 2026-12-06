@@ -574,7 +574,7 @@ function SingleEntryWorkspace({ master, settings, modeSwitch }: WorkspaceProps) 
           {isManagement && values.propertyCode && selectedInspectionName && values.startDate && (
             // ヘッダーは狭いので短く出し、理由の全文は title とデータを追加のときの知らせで出す
             <span
-              className={cn('max-w-[16rem] truncate text-xs', resolved.vendor ? 'text-gray-700' : 'text-amber-700')}
+              className={cn('max-w-[10rem] truncate text-xs 2xl:max-w-[16rem]', resolved.vendor ? 'text-gray-700' : 'text-amber-700')}
               title={resolved.vendor ? '点検の予定の保守会社を受注先にします' : (resolved.reason ?? '')}
               data-testid="single-entry-vendor"
             >

@@ -13,7 +13,7 @@ export function ManagementCompanySelect({ companies, value, onChange }: Manageme
       aria-label="管理会社"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="max-w-[11rem] 2xl:max-w-[16rem] rounded border border-sky-400 bg-white px-2 py-1 text-sm text-gray-900"
+      className="max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[16rem] rounded border border-sky-400 bg-white px-2 py-1 text-sm text-gray-900"
     >
       <option value="">管理会社: 全て</option>
       {companies.map((c) => (
@@ -33,7 +33,8 @@ export function ManagementCompanySelect({ companies, value, onChange }: Manageme
 export function ManagementCompanyFilter(props: ManagementCompanySelectProps) {
   return (
     <div className="inline-flex items-center gap-2 rounded-md border-2 border-sky-300 bg-sky-50 px-2 py-1">
-      <span className="whitespace-nowrap rounded bg-sky-500 px-1.5 py-0.5 text-xs font-bold text-white">管理会社</span>
+      {/* 見出しは 1536 幅未満で隠す（選択欄の先頭が「管理会社: 全て」で、読み上げ名も aria-label にある。ヘッダーに入りきらないため） */}
+      <span className="whitespace-nowrap rounded bg-sky-500 px-1.5 py-0.5 text-xs font-bold text-white max-2xl:hidden">管理会社</span>
       <ManagementCompanySelect {...props} />
     </div>
   );
