@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Combobox, type ComboboxOption } from '@/components/ui/Combobox';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -89,8 +89,10 @@ export function UploadRowsTable(props: UploadRowsTableProps) {
   const allChecked = rows.length > 0 && rows.every((r) => selected.has(r.key));
   return (
     // 修正依頼1104 E4: 1行を上下2段にした（客先の手書きの並び）。上段＝管理会社・実施日・保守会社、下段＝物件・対象月・点検種別。
-    // ☑・ステータス・区分・区間・ページ・メモ・詳細は2段の高さの1つの欄。2段は同じ <td> の中に積む（選択・詳細・アクティブ行の扱いを変えない）。
-    // 列は 10、合計 49.5rem（1029 の1段 13列は 58.75rem）。table-fixed + w-full なので、広い画面では余った幅を列幅の比で配る。
+    // ☑・ステータス・メモ・詳細は2段の高さの1つの欄。2段は同じ <td> の中に積む（選択・詳細・アクティブ行の扱いを変えない）。
+    // 修正依頼1107 I1: 区間とページは列にせず、区分のセルの下段に「区間n p.x-y」で出す（「その他」の行は 区分・内容・区間とページ の3段）。
+    // 修正依頼1107 I3: 消した区間（w-11）とページ（w-12、2xl は w-20）の幅を、管理会社/物件と保守会社/点検種別の列に回した（合計は変えない）。
+    // 列は 8、合計 49.5rem（1029 の1段 13列は 58.75rem）。table-fixed + w-full なので、広い画面では余った幅を列幅の比で配る。
     // 右の枠が 49.5rem より狭い（バーで左を広げた）ときは、入れ物の横スクロールで見る（修正依頼1104 E9）
     <table className="w-full min-w-[49.5rem] table-fixed border-collapse text-[11px]" data-testid="upload-rows">
       <thead className="sticky top-0 z-10 bg-gray-50">
@@ -105,10 +107,11 @@ export function UploadRowsTable(props: UploadRowsTableProps) {
             />
           </th>
           <th className={cn(th, 'w-20')}>ステータス</th>
-          <th className={cn(th, 'w-20')}>区分</th>
-          <th className={cn(th, 'w-11')}>区間</th>
-          <th className={cn(th, 'w-12 2xl:w-20')}>ページ</th>
-          <th className={cn(th, 'w-36 2xl:w-48')}>
+          <th className={cn(th, 'w-20')}>
+            区分
+            <span className="block font-normal text-gray-500">区間・ページ</span>
+          </th>
+          <th className={cn(th, 'w-[12.5rem] 2xl:w-[16.5rem]')}>
             管理会社
             <span className="block whitespace-normal font-normal leading-tight text-gray-500">
               物件<span className="text-red-600">*</span>
@@ -119,7 +122,7 @@ export function UploadRowsTable(props: UploadRowsTableProps) {
             実施日<span className="text-[10px] font-normal text-gray-400">（点検開始日）</span>
             <span className="block font-normal text-gray-500">対象月</span>
           </th>
-          <th className={cn(th, 'w-36 2xl:w-40')}>
+          <th className={cn(th, 'w-[11.25rem] 2xl:w-[13.25rem]')}>
             保守会社
             <span className="block font-normal text-gray-500">点検種別</span>
           </th>
@@ -141,7 +144,7 @@ export function UploadRowsTable(props: UploadRowsTableProps) {
         ))}
         {rows.length === 0 && (
           <tr>
-            <td colSpan={10} className="px-2 py-4 text-center text-xs text-gray-400">
+            <td colSpan={8} className="px-2 py-4 text-center text-xs text-gray-400">
               ファイルを追加すると、ここに1区間1行で並びます。
             </td>
           </tr>
@@ -207,6 +210,11 @@ function RowLine({
   const check = checks[row.key];
   const result = results[row.key];
   const locked = disabled || isRowFinished(result);
+  // メモはフォーカスの間だけ、上に重ねた textarea で入れる（修正依頼1107 I4）
+  const [memoOpen, setMemoOpen] = useState(false);
+  const memoBoxRef = useRef<HTMLInputElement>(null);
+  // Esc で閉じたあと表示枠へフォーカスを戻すとき、onFocus で開き直さないための印
+  const memoReturningRef = useRef(false);
   if (!input) return null;
   // 送れない理由は「登録する」を押してから赤くする（開いた直後から赤だらけにしない。ステータスの「要確認」は先に出る）
   const err = (f: string) => (touched ? (check?.errors as Record<string, string | undefined> | undefined)?.[f] : undefined);
@@ -256,13 +264,14 @@ function RowLine({
             onChange={(e) => set({ categoryNote: e.target.value })}
           />
         )}
-      </td>
-      <td className={td}>
-        <span className={cn('inline-block rounded border px-1', colorOf(row.no))}>
-          {source?.kind === 'pdf' ? `区間${row.segment?.no ?? 1}` : 'ファイル'}
+        {/* 下段: 区間の印（左のプレビューと同じ色）とページ（修正依頼1107 I1） */}
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1 break-all text-gray-700" data-testid={`upload-row-${row.no}-segment`}>
+          <span className={cn('inline-block whitespace-nowrap rounded border px-1', colorOf(row.no))}>
+            {source?.kind === 'pdf' ? `区間${row.segment?.no ?? 1}` : 'ファイル'}
+          </span>
+          {rowPageLabel(row)}
         </span>
       </td>
-      <td className={cn(td, 'break-all text-gray-700')}>{rowPageLabel(row)}</td>
       {/* 上段: 管理会社 ／ 下段: 物件 */}
       <td className={td}>
         <Combobox
@@ -363,16 +372,51 @@ function RowLine({
           <span className="block text-[10px] text-amber-700">登録済み{existingCounts[row.key]}件（追加します）</span>
         )}
       </td>
-      <td className={td}>
+      <td className={cn(td, 'relative')}>
+        {/* ふだんは1行の表示枠（改行は空白で見せる）。フォーカスしたら右寄せで左へ広がる textarea を重ねる。重ねるので行の高さと列幅は変えない（修正依頼1107 I4） */}
         <input
           aria-label={`行${row.no}のメモ`}
           placeholder="メモ"
           className={fieldCls}
-          value={input.note}
-          maxLength={500}
+          value={input.note.replace(/\r?\n/g, ' ')}
+          title={input.note || undefined}
+          readOnly
+          // 開いている間は Shift+Tab で戻ってきて開き直さないよう、タブの順から外す
+          tabIndex={memoOpen ? -1 : undefined}
           disabled={locked}
-          onChange={(e) => set({ note: e.target.value })}
+          ref={memoBoxRef}
+          onFocus={() => {
+            if (!memoReturningRef.current) setMemoOpen(true);
+          }}
         />
+        {memoOpen && !locked && (
+          <textarea
+            aria-label={`行${row.no}のメモ（入力）`}
+            placeholder="メモ（改行できます）"
+            className="absolute right-1 top-0.5 z-20 w-72 rounded border border-blue-400 bg-white px-1 py-0.5 text-[11px] shadow-lg"
+            rows={4}
+            autoFocus
+            value={input.note}
+            maxLength={500}
+            onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
+            onChange={(e) => set({ note: e.target.value })}
+            onBlur={() => setMemoOpen(false)}
+            onKeyDown={(e) => {
+              // IME の変換中・変換確定のキーでは何もしない（変換の取り消しの Esc で閉じない。Safari は isComposing=false・keyCode 229 で来る。Combobox と同じ）
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+              // Esc はメモだけ閉じる。囲んでいる <dialog> の Esc（UA の既定動作）と親のキー処理の両方を止める（Combobox と同じ）。
+              // フォーカスは表示枠へ戻す（body へ落とさない）
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                setMemoOpen(false);
+                memoReturningRef.current = true;
+                memoBoxRef.current?.focus(); // focus イベントは同期で走る
+                memoReturningRef.current = false;
+              }
+            }}
+          />
+        )}
       </td>
       <td className={td}>
         <Button
@@ -450,7 +494,7 @@ function DetailLine({
   return (
     <tr className="bg-gray-50" data-testid={`upload-row-detail-${row.no}`}>
       <td />
-      <td colSpan={9} className="space-y-0.5 px-1 py-1 text-[11px] text-gray-700">
+      <td colSpan={7} className="space-y-0.5 px-1 py-1 text-[11px] text-gray-700">
         <p>
           元のファイル: <span className="break-all">{source?.file.name}</span>
           {source && `（${formatBytes(source.file.size)}）`}
