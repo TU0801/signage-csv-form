@@ -225,7 +225,9 @@ export function Modal({
                 onClick={requestClose}
                 disabled={busy}
                 data-testid="modal-close"
-                className="rounded border border-red-500 bg-white px-2 py-0.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-white"
+                // 狭い画面で見出しに押されて「閉じ／る」と2段に折り返さないよう、縮めず折り返さない。
+                // スマホ幅（640px 未満）は指で押せる高さ 44px 以上（見出しが2段で 48px あるのでヘッダーは高くならない）
+                className="shrink-0 whitespace-nowrap max-sm:min-h-11 rounded border border-red-500 bg-white px-2 py-0.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-white"
               >
                 {closeLabel}
               </button>
