@@ -1138,7 +1138,8 @@ function FileUploadDialog({ preset, onClose, vendorId, onChanged, properties: ex
         </>
       )}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 text-sm">
+      {/* lg 未満は縮めず（min-h-0 は lg から）、モーダルの本文をスクロールさせる。縮めると左のプレビュー（min-h 12rem）が左の枠からはみ出し、「ファイルを追加」に重なって押せなくなる */}
+      <div className="flex flex-1 flex-col gap-1.5 text-sm lg:min-h-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
           <p className="text-xs text-gray-600">
             報告書・見積書・請求書・契約書などを建物ごとに保管します。区分が報告書の行は点検（物件・点検種別・対象月）の報告書として、

@@ -124,7 +124,8 @@ export function UploadPagesPane(props: UploadPagesPaneProps) {
           {shown < perRow && <span className="text-[11px] text-gray-500">（幅に合わせて{shown}枚）</span>}
         </div>
       </div>
-      <div ref={boxRef} className="min-h-[12rem] flex-1 overflow-y-auto bg-gray-50 p-2" data-testid="upload-pages">
+      {/* lg 未満は縦に積むので高さに上限を付けて中でスクロールさせる（付けないとページ数ぶん伸びる） */}
+      <div ref={boxRef} className="max-h-[60vh] min-h-[12rem] flex-1 overflow-y-auto bg-gray-50 p-2 lg:max-h-none" data-testid="upload-pages">
         {sources.length === 0 && <p className="py-10 text-center text-xs text-gray-400">ファイルを追加すると、ここにプレビューが出ます</p>}
         {sources.map((s) => (
           <SourceBlock key={s.id} {...props} source={s} thumbWidth={thumbWidth} />
