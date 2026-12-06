@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DEFAULT_APP_SETTINGS } from '@/lib/api/single-entry';
 import type { MasterData } from '@/types/app';
 import { makeEntry, makeInspection } from './fixtures';
-import { todayJst } from '../lib/schedule';
 
 const api = vi.hoisted(() => ({ insertEntries: vi.fn(async () => []) }));
 vi.mock('@/lib/api/single-entry', async (orig) => ({
@@ -273,6 +272,13 @@ describe('ApplyModal（点検ポータルの申請）', () => {
   });
 
   it('差戻しの再申請: 点検開始日を入れると点検終了日も合わせ（一括入力と同じ）、表示開始日の既定は今日・表示終了日は点検終了日（修正依頼1027(3)）', async () => {
+    // 点検日（11-20）が今日より先である前提の試験なので、今日を 2026-11-10（JST）に固定する。
+    // 点検終了日が今日より前だと、表示開始日は点検開始日になる（submittedDisplayPeriod。一括入力と同じ規則）。Date だけを固定し、waitFor のタイマーは本物のまま
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T09:00:00+09:00'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     entryApi.fetchEntryForEdit.mockResolvedValue({
       id: 'e9',
       terminal_id: 'T-1',
@@ -308,7 +314,7 @@ describe('ApplyModal（点検ポータルの申請）', () => {
     expect(patch).toMatchObject({
       inspection_start: '2026-11-20',
       inspection_end: '2026-11-20',
-      display_start_date: todayJst(),
+      display_start_date: '2026-11-10',
       display_end_date: '2026-11-20',
       status: 'draft',
     });
