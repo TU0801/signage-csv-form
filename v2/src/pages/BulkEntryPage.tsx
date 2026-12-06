@@ -1413,14 +1413,15 @@ export function BulkEntryPage({ modeSwitch }: { modeSwitch?: ReactNode } = {}) {
         <div className="flex items-center gap-2">
           {isAdmin && (
             <div className="inline-flex items-center gap-2 rounded-md border-[1.5px] border-amber-400 bg-amber-50 px-2 py-1">
-              <span className="whitespace-nowrap rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-slate-800">
+              {/* 見出しは 1536 幅未満で隠す（ヘッダーに入りきらないため。選択欄の先頭が「-- 保守会社を選択 --」） */}
+              <span className="whitespace-nowrap rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-slate-800 max-2xl:hidden">
                 保守会社
               </span>
               <select
                 aria-label="保守会社を選択"
                 value={currentVendor.id ?? ''}
                 onChange={(e) => void changeVendor(e.target.value)}
-                className="max-w-[20rem] rounded border border-amber-400 bg-white px-1.5 py-1 text-sm text-slate-800"
+                className="max-w-[9rem] xl:max-w-[20rem] rounded border border-amber-400 bg-white px-1.5 py-1 text-sm text-slate-800"
               >
                 <option value="">-- 保守会社を選択 --</option>
                 {[...vendors].sort((a, b) => compareVendorNames(a.vendorName, b.vendorName)).map((v) => (

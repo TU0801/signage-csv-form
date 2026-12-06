@@ -53,27 +53,30 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
     // 高さは枠線込みで --header-h（border-box）。サイドバーや画面の高さに合わせる枠はこの変数で引き算する
     <header className="sticky top-0 z-30 h-[var(--header-h)] bg-white border-b border-gray-200">
       <div className={cn('h-full px-3 lg:px-4', width === 'full' ? 'max-w-none' : 'max-w-[1800px] mx-auto')}>
-        {/* 1024 幅未満（max-lg）だけ: 文字を折り返さず、左側（タイトル・画面ごとの部品・メニュー）を横にスクロールさせる。
-            ログアウトはスクロールの外に置いて常に見せる。これが無いと 390 幅で文字が縦に1文字ずつ折り返し、
-            ページ全体が横にスクロールしていた。1024 幅以上は手を入れていない */}
-        <div className="flex items-center justify-between h-full max-lg:gap-3">
-          <div className="flex items-center gap-6 max-lg:min-w-0 max-lg:gap-3 max-lg:overflow-x-auto max-lg:[scrollbar-width:thin]">
-            <div className="flex items-center gap-2 max-lg:shrink-0">
-              <Link to="/" className="text-lg font-bold text-gray-900 max-lg:whitespace-nowrap">
+        {/* 文字は折り返さない（入りきらないとタイトルやメニューが縦に1文字ずつ折り返し、本文に重なっていた）。
+            1536 幅未満はメールアドレスと版番号を隠し、画面ごとの部品も見出しを隠して幅を狭める（各部品の側）。
+            それでも入りきらないときは左側（タイトル・画面ごとの部品・メニュー）を横にスクロールさせ、
+            ログアウトはスクロールの外に置いて常に見せる */}
+        <div className="flex items-center justify-between h-full gap-3">
+          <div className="flex min-w-0 items-center gap-6 overflow-x-auto [scrollbar-width:thin] max-xl:gap-3">
+            <div className="flex shrink-0 items-center gap-2">
+              <Link to="/" className="whitespace-nowrap text-lg font-bold text-gray-900">
                 設備点検管理システム
               </Link>
               {/* v1: index.html / bulk.html / admin.html の #appVersion（js/version.js APP_VERSION） */}
-              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 max-lg:whitespace-nowrap">v{__APP_VERSION__}</span>
+              <span className="whitespace-nowrap rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 max-2xl:hidden">
+                v{__APP_VERSION__}
+              </span>
             </div>
             {/* 画面ごとの部品（管理者の保守会社セレクト）。HeaderSlot がここへ描く */}
-            <div ref={setTarget} className="flex items-center empty:hidden max-lg:shrink-0" />
-            <nav className="flex gap-1 max-lg:shrink-0">
+            <div ref={setTarget} className="flex shrink-0 items-center empty:hidden" />
+            <nav className="flex shrink-0 gap-1">
               {navItems.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    'px-3 py-2 rounded-md text-sm font-medium transition-colors max-lg:whitespace-nowrap',
+                    'whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium transition-colors',
                     location.pathname === item.to
                       ? 'bg-blue-50 text-blue-700'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
@@ -87,7 +90,7 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
                 <Link
                   to="/admin"
                   className={cn(
-                    'px-3 py-2 rounded-md text-sm font-medium transition-colors max-lg:whitespace-nowrap',
+                    'whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium transition-colors',
                     location.pathname.startsWith('/admin')
                       ? 'bg-blue-50 text-blue-700'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
@@ -98,12 +101,12 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
               )}
             </nav>
           </div>
-          <div className="flex items-center gap-4 max-lg:shrink-0">
-            <span className="text-sm text-gray-500 max-lg:hidden">{profile?.email}</span>
+          <div className="flex shrink-0 items-center gap-4">
+            <span className="text-sm text-gray-500 max-2xl:hidden">{profile?.email}</span>
             <button
               onClick={handleLogout}
               title={profile?.email ? `${profile.email} からログアウト` : undefined}
-              className="text-sm text-gray-500 hover:text-gray-700 transition-colors max-lg:whitespace-nowrap"
+              className="whitespace-nowrap text-sm text-gray-500 hover:text-gray-700 transition-colors"
             >
               ログアウト
             </button>
