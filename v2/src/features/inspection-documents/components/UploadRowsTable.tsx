@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Combobox, type ComboboxOption } from '@/components/ui/Combobox';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -212,6 +212,9 @@ function RowLine({
   const locked = disabled || isRowFinished(result);
   // メモはフォーカスの間だけ、上に重ねた textarea で入れる（修正依頼1107 I4）
   const [memoOpen, setMemoOpen] = useState(false);
+  const memoBoxRef = useRef<HTMLInputElement>(null);
+  // Esc で閉じたあと表示枠へフォーカスを戻すとき、onFocus で開き直さないための印
+  const memoReturningRef = useRef(false);
   if (!input) return null;
   // 送れない理由は「登録する」を押してから赤くする（開いた直後から赤だらけにしない。ステータスの「要確認」は先に出る）
   const err = (f: string) => (touched ? (check?.errors as Record<string, string | undefined> | undefined)?.[f] : undefined);
@@ -381,7 +384,10 @@ function RowLine({
           // 開いている間は Shift+Tab で戻ってきて開き直さないよう、タブの順から外す
           tabIndex={memoOpen ? -1 : undefined}
           disabled={locked}
-          onFocus={() => setMemoOpen(true)}
+          ref={memoBoxRef}
+          onFocus={() => {
+            if (!memoReturningRef.current) setMemoOpen(true);
+          }}
         />
         {memoOpen && !locked && (
           <textarea
@@ -396,11 +402,17 @@ function RowLine({
             onChange={(e) => set({ note: e.target.value })}
             onBlur={() => setMemoOpen(false)}
             onKeyDown={(e) => {
-              // Esc はメモだけ閉じる。囲んでいる <dialog> の Esc（UA の既定動作）と親のキー処理の両方を止める（Combobox と同じ）
+              // IME の変換中・変換確定のキーでは何もしない（変換の取り消しの Esc で閉じない。Safari は isComposing=false・keyCode 229 で来る。Combobox と同じ）
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+              // Esc はメモだけ閉じる。囲んでいる <dialog> の Esc（UA の既定動作）と親のキー処理の両方を止める（Combobox と同じ）。
+              // フォーカスは表示枠へ戻す（body へ落とさない）
               if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
-                e.currentTarget.blur();
+                setMemoOpen(false);
+                memoReturningRef.current = true;
+                memoBoxRef.current?.focus(); // focus イベントは同期で走る
+                memoReturningRef.current = false;
               }
             }}
           />

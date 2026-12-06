@@ -257,6 +257,9 @@ describe('FileUploadModal（修正依頼1029(1) ファイルのアップロー�
     expect(fireEvent.keyDown(area, { key: 'Escape' })).toBe(false);
     expect(within(row(1)).queryByLabelText('行1のメモ（入力）')).not.toBeInTheDocument();
     expect(within(row(1)).getByLabelText('行1のメモ')).toHaveValue('1行目 2行目');
+    // フォーカスは表示枠に戻り、開き直さない
+    expect(within(row(1)).getByLabelText('行1のメモ')).toHaveFocus();
+    expect(within(row(1)).queryByLabelText('行1のメモ（入力）')).not.toBeInTheDocument();
     expect(screen.getByTestId('upload-rows')).toBeInTheDocument();
   });
 
