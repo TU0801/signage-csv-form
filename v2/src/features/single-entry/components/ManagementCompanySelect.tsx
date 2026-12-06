@@ -9,11 +9,12 @@ interface ManagementCompanySelectProps {
 /** 物件の選択肢と行を管理会社で絞る（既定は全て） */
 export function ManagementCompanySelect({ companies, value, onChange }: ManagementCompanySelectProps) {
   return (
+    // 1536〜1699 幅は 12rem まで（106.25rem = 1700px。px で書くと Tailwind が xl・2xl より前に並べて効かない。見出し・メール・版番号が出てヘッダーがいちばん狭くなる幅。本番の長い社名で 16rem だとメニューが 49px 隠れた）
     <select
       aria-label="管理会社"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[16rem] rounded border border-sky-400 bg-white px-2 py-1 text-sm text-gray-900"
+      className="max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[12rem] min-[106.25rem]:max-w-[16rem] rounded border border-sky-400 bg-white px-2 py-1 text-sm text-gray-900"
     >
       <option value="">管理会社: 全て</option>
       {companies.map((c) => (
