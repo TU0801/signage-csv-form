@@ -1106,9 +1106,11 @@ function FileUploadDialog({ preset, onClose, vendorId, onChanged, properties: ex
       // 送信の途中で閉じると、残りの行の送信が裏で続き、行ごとの結果が見えなくなる
       busy={submitting}
       footer={({ requestClose }) => (
-        <>
+        // 狭い画面ではボタンを次の行へ回す（Modal の footer は折り返さない横並びなので、ここで包む）。
+        // 包まないと 390 幅で「要確認 n行」が幅 0 まで押されて1文字ずつ縦に折り返し、ボタンの文字も3段になっていた
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 [&>button]:whitespace-nowrap">
           <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 text-xs">
-            {reviewCount > 0 && !submitting && <span className="text-red-700">要確認 {reviewCount}行</span>}
+            {reviewCount > 0 && !submitting && <span className="whitespace-nowrap text-red-700">要確認 {reviewCount}行</span>}
             {submitError && !submitting && (
               <span role="alert" className="rounded bg-red-50 px-1.5 py-0.5 text-red-700" data-testid="upload-submit-error">
                 {submitError}
@@ -1135,7 +1137,7 @@ function FileUploadDialog({ preset, onClose, vendorId, onChanged, properties: ex
               </Button>
             </>
           )}
-        </>
+        </div>
       )}
     >
       {/* lg 未満は縮めず（min-h-0 は lg から）、モーダルの本文をスクロールさせる。縮めると左のプレビュー（min-h 12rem）が左の枠からはみ出し、「ファイルを追加」に重なって押せなくなる */}
