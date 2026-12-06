@@ -246,11 +246,27 @@ describe('FileUploadModal（修正依頼1029(1) ファイルのアップロー�
     }
   });
 
+  it('メモは押すと重ねた入力枠が開き、改行を入れられる。Esc はメモだけ閉じる（修正依頼1107 I4）', async () => {
+    await open({ kind: 'other' });
+    addFiles(new File(['x'], 'a_請求書.xlsx'));
+    await screen.findByTestId('upload-row-1');
+    fireEvent.focus(within(row(1)).getByLabelText('行1のメモ'));
+    const area = within(row(1)).getByLabelText('行1のメモ（入力）');
+    fireEvent.change(area, { target: { value: '1行目\n2行目' } });
+    // false = preventDefault された（囲んでいる <dialog> の Esc で閉じない）
+    expect(fireEvent.keyDown(area, { key: 'Escape' })).toBe(false);
+    expect(within(row(1)).queryByLabelText('行1のメモ（入力）')).not.toBeInTheDocument();
+    expect(within(row(1)).getByLabelText('行1のメモ')).toHaveValue('1行目 2行目');
+    expect(screen.getByTestId('upload-rows')).toBeInTheDocument();
+  });
+
   it('選択行の一括設定は、選んだ行の入れた項目だけを変える（変更しないの項目は行ごとの値のまま）', async () => {
     await open({ kind: 'other' });
     addFiles(new File(['x'], 'a_請求書.xlsx'), new File(['y'], 'b_請求書.xlsx'));
     await screen.findByTestId('upload-row-2');
-    fireEvent.change(within(row(2)).getByLabelText('行2のメモ'), { target: { value: '2行目のメモ' } });
+    fireEvent.focus(within(row(2)).getByLabelText('行2のメモ'));
+    fireEvent.change(within(row(2)).getByLabelText('行2のメモ（入力）'), { target: { value: '2行目のメモ' } });
+    fireEvent.blur(within(row(2)).getByLabelText('行2のメモ（入力）'));
     fireEvent.click(within(row(1)).getByLabelText('行1を選ぶ'));
     fireEvent.click(within(row(2)).getByLabelText('行2を選ぶ'));
     // 一括設定は普段は閉じていて、表の上のボタンで開く（修正依頼1104 E7）
