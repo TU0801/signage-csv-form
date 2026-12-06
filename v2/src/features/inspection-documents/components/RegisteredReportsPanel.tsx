@@ -252,7 +252,8 @@ function ReportEditForm({
       <div className="flex items-end gap-2">
         <label className="flex flex-1 flex-col text-[11px] text-gray-600">
           メモ
-          <input aria-label="報告書のメモ" className={field} value={note} onChange={(e) => setNote(e.target.value)} />
+          {/* 改行入りのメモ（アップロードの表のメモは改行できる。修正依頼1107 I4）を1行の input で直すと改行が消えるので textarea にする */}
+          <textarea aria-label="報告書のメモ" rows={2} className={field} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         <Button variant="secondary" size="sm" className="text-xs" onClick={onCancel} disabled={saving}>
           やめる
