@@ -53,24 +53,27 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
     // 高さは枠線込みで --header-h（border-box）。サイドバーや画面の高さに合わせる枠はこの変数で引き算する
     <header className="sticky top-0 z-30 h-[var(--header-h)] bg-white border-b border-gray-200">
       <div className={cn('h-full px-3 lg:px-4', width === 'full' ? 'max-w-none' : 'max-w-[1800px] mx-auto')}>
-        <div className="flex items-center justify-between h-full">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2">
-              <Link to="/" className="text-lg font-bold text-gray-900">
+        {/* 1024 幅未満（max-lg）だけ: 文字を折り返さず、左側（タイトル・画面ごとの部品・メニュー）を横にスクロールさせる。
+            ログアウトはスクロールの外に置いて常に見せる。これが無いと 390 幅で文字が縦に1文字ずつ折り返し、
+            ページ全体が横にスクロールしていた。1024 幅以上は手を入れていない */}
+        <div className="flex items-center justify-between h-full max-lg:gap-3">
+          <div className="flex items-center gap-6 max-lg:min-w-0 max-lg:gap-3 max-lg:overflow-x-auto max-lg:[scrollbar-width:thin]">
+            <div className="flex items-center gap-2 max-lg:shrink-0">
+              <Link to="/" className="text-lg font-bold text-gray-900 max-lg:whitespace-nowrap">
                 設備点検管理システム
               </Link>
               {/* v1: index.html / bulk.html / admin.html の #appVersion（js/version.js APP_VERSION） */}
-              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">v{__APP_VERSION__}</span>
+              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 max-lg:whitespace-nowrap">v{__APP_VERSION__}</span>
             </div>
             {/* 画面ごとの部品（管理者の保守会社セレクト）。HeaderSlot がここへ描く */}
-            <div ref={setTarget} className="flex items-center empty:hidden" />
-            <nav className="flex gap-1">
+            <div ref={setTarget} className="flex items-center empty:hidden max-lg:shrink-0" />
+            <nav className="flex gap-1 max-lg:shrink-0">
               {navItems.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    'px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                    'px-3 py-2 rounded-md text-sm font-medium transition-colors max-lg:whitespace-nowrap',
                     location.pathname === item.to
                       ? 'bg-blue-50 text-blue-700'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
@@ -84,7 +87,7 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
                 <Link
                   to="/admin"
                   className={cn(
-                    'px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                    'px-3 py-2 rounded-md text-sm font-medium transition-colors max-lg:whitespace-nowrap',
                     location.pathname.startsWith('/admin')
                       ? 'bg-blue-50 text-blue-700'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
@@ -95,11 +98,12 @@ export function AppHeader({ width = 'standard' }: { width?: LayoutWidth }) {
               )}
             </nav>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-500">{profile?.email}</span>
+          <div className="flex items-center gap-4 max-lg:shrink-0">
+            <span className="text-sm text-gray-500 max-lg:hidden">{profile?.email}</span>
             <button
               onClick={handleLogout}
-              className="text-sm text-gray-500 hover:text-gray-700 transition-colors"
+              title={profile?.email ? `${profile.email} からログアウト` : undefined}
+              className="text-sm text-gray-500 hover:text-gray-700 transition-colors max-lg:whitespace-nowrap"
             >
               ログアウト
             </button>
