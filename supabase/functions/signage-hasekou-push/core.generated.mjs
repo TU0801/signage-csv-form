@@ -384,10 +384,11 @@ function entriesFullyApplied(entryRows, appliedRowIndexes) {
 }
 async function loadAllPages(fetchPage, pageSize = 1e3) {
   const all = [];
-  for (let from = 0; ; from += pageSize) {
+  for (; ; ) {
+    const from = all.length;
     const page = await fetchPage(from, from + pageSize - 1);
+    if (page.length === 0) return all;
     all.push(...page);
-    if (page.length < pageSize) return all;
   }
 }
 
@@ -596,7 +597,7 @@ function createPushHandler(deps) {
     let marking = null;
     if (status.finished && status.committed === true) {
       if (deps.now().getTime() - ticket.iat > TICKET_MAX_AGE_MS) {
-        marking = { marked: 0, changed: 0, partial: 0 };
+        marking = { marked: 0, already: 0, changed: 0, partial: 0 };
       } else {
         const entryRows = ticket.rows.map(([id, firstRow, rowCount, updatedAt]) => ({
           id,
@@ -607,20 +608,16 @@ function createPushHandler(deps) {
         }));
         const applied = Array.isArray(status.appliedRowIndexes) ? status.appliedRowIndexes : [];
         const { toMark, partial } = entriesFullyApplied(entryRows, applied);
-        let marked = 0;
-        let changed = 0;
+        const counts = { marked: 0, already: 0, changed: 0 };
         try {
           for (let i = 0; i < toMark.length; i += 10) {
             const results = await Promise.all(toMark.slice(i, i + 10).map((er) => db.markExported(er.id, er.updatedAt)));
-            for (const ok of results) {
-              if (ok) marked++;
-              else changed++;
-            }
+            for (const outcome of results) counts[outcome]++;
           }
         } catch (e) {
           return json({ error: `取込済みにできませんでした: ${errorMessage(e)}`, status }, 500);
         }
-        marking = { marked, changed, partial };
+        marking = { ...counts, partial };
       }
     }
     const result = { ok: true, status, marking };

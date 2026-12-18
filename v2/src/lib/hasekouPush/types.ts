@@ -90,6 +90,8 @@ export interface PushStarted {
 export interface PushMarking {
   /** 取込済みにした申請の数 */
   marked: number;
+  /** もう取込済みだった申請の数（同じ結果をもう一度読んだときなど） */
+  already: number;
   /** 送った後に直された・状態が変わったので変えなかった申請の数 */
   changed: number;
   /** 行の一部だけ反映された（端末が無いなど）ので変えなかった申請の数 */

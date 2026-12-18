@@ -108,7 +108,7 @@ describe('取込済みにしてよい申請', () => {
 });
 
 describe('承認済みの全件の読み込み（PostgREST の 1000 行の上限）', () => {
-  it('1000 件を超えてもページ送りで全部読む', async () => {
+  it('1000 件を超えてもページ送りで全部読み、空のページで終える', async () => {
     const all = Array.from({ length: 2345 }, (_, i) => i);
     const calls: [number, number][] = [];
     const got = await loadAllPages(async (from, to) => {
@@ -120,12 +120,13 @@ describe('承認済みの全件の読み込み（PostgREST の 1000 行の上限
       [0, 999],
       [1000, 1999],
       [2000, 2999],
+      [2345, 3344],
     ]);
   });
 
-  it('ちょうど 1000 件のときは空のページを読んで終わる', async () => {
-    const all = Array.from({ length: 1000 }, (_, i) => i);
-    const got = await loadAllPages(async (from, to) => all.slice(from, to + 1));
-    expect(got).toHaveLength(1000);
+  it('上限が 1000 より小さい設定でも、途中で読み終えたことにしない', async () => {
+    const all = Array.from({ length: 1234 }, (_, i) => i);
+    const got = await loadAllPages(async (from, to) => all.slice(from, Math.min(to + 1, from + 500)));
+    expect(got).toEqual(all);
   });
 });

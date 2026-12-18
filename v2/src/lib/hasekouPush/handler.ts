@@ -28,6 +28,8 @@ export const IMPORTS_PATH = '/api/csv-inbound/imports';
 const TICKET_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const TICKET_PREFIX = 'HASEKOU-PUSH-TICKET-V1';
 
+export type MarkOutcome = 'marked' | 'already' | 'changed';
+
 export interface PushCaller {
   id: string;
   email: string | null;
@@ -41,8 +43,11 @@ export interface PushDb {
   fetchApprovedPage(from: number, to: number): Promise<PushEntry[]>;
   /** 設定 display_time_default（読めなければ undefined） */
   fetchDisplayTimeDefault(): Promise<string | undefined>;
-  /** 未取込（ready）で版が updatedAt のままなら取込済みにする。更新したら true */
-  markExported(id: string, updatedAt: string | null): Promise<boolean>;
+  /**
+   * 未取込（ready）で版が updatedAt のままなら取込済みにする。marked: 更新した / already: もう取込済みだった
+   * （同じ結果を2回読んだときなど）/ changed: 送った後に直された・消された・未取込でなくなった
+   */
+  markExported(id: string, updatedAt: string | null): Promise<MarkOutcome>;
 }
 
 export interface PushDeps {
@@ -301,7 +306,7 @@ export function createPushHandler(deps: PushDeps): (req: Request) => Promise<Res
     let marking: PushMarking | null = null;
     if (status.finished && status.committed === true) {
       if (deps.now().getTime() - ticket.iat > TICKET_MAX_AGE_MS) {
-        marking = { marked: 0, changed: 0, partial: 0 };
+        marking = { marked: 0, already: 0, changed: 0, partial: 0 };
       } else {
         const entryRows: EntryRows[] = ticket.rows.map(([id, firstRow, rowCount, updatedAt]) => ({
           id,
@@ -312,20 +317,16 @@ export function createPushHandler(deps: PushDeps): (req: Request) => Promise<Res
         }));
         const applied = Array.isArray(status.appliedRowIndexes) ? status.appliedRowIndexes : [];
         const { toMark, partial } = entriesFullyApplied(entryRows, applied);
-        let marked = 0;
-        let changed = 0;
+        const counts = { marked: 0, already: 0, changed: 0 };
         try {
           for (let i = 0; i < toMark.length; i += 10) {
             const results = await Promise.all(toMark.slice(i, i + 10).map((er) => db.markExported(er.id, er.updatedAt)));
-            for (const ok of results) {
-              if (ok) marked++;
-              else changed++;
-            }
+            for (const outcome of results) counts[outcome]++;
           }
         } catch (e) {
           return json({ error: `取込済みにできませんでした: ${errorMessage(e)}`, status }, 500);
         }
-        marking = { marked, changed, partial };
+        marking = { ...counts, partial };
       }
     }
     const result: PushStatusResult = { ok: true, status, marking };

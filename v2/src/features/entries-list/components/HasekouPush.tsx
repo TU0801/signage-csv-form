@@ -67,7 +67,8 @@ export function useHasekouPush(onMarked: () => void) {
           setRun({ importId, status: res.status, marking: res.marking, error: null });
           if (res.status.finished) {
             setPhase('done');
-            if (res.marking && res.marking.marked > 0) onMarked();
+            // 反映が確定したら一覧を読み直す（取込済みになった申請の表示を変える）
+            if (res.marking) onMarked();
           } else poll(importId, ticket, 0);
         } catch (e) {
           if (!alive.current) return;
@@ -138,15 +139,23 @@ const BUTTON_LABELS: Partial<Record<Phase, string>> = {
 };
 
 export function HasekouPushButton({ push }: { push: HasekouPush }) {
+  const busyLabel = BUTTON_LABELS[push.phase];
   return (
     <Button
       size="sm"
       variant="primary"
       onClick={() => void push.start()}
       disabled={push.busy}
+      aria-label={busyLabel ?? '長谷工のサイネージへ送る'}
       title="承認済みの全件（絞り込みは関係なし）を長谷工のサイネージの CSV 取込へ送ります"
     >
-      {BUTTON_LABELS[push.phase] ?? '長谷工のサイネージへ送る'}
+      {busyLabel ?? (
+        <>
+          {/* 狭い幅（サイドバーが出たままの 390 幅など）では短くする */}
+          <span className="sm:hidden">長谷工へ送る</span>
+          <span className="hidden sm:inline">長谷工のサイネージへ送る</span>
+        </>
+      )}
     </Button>
   );
 }

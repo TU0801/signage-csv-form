@@ -70,7 +70,12 @@ const handler = createPushHandler({
         const query = updatedAt === null ? base.is('updated_at', null) : base.eq('updated_at', updatedAt);
         const { data, error } = await query.select('id');
         if (error) throw new Error(error.message);
-        return (data ?? []).length > 0;
+        if ((data ?? []).length > 0) return 'marked' as const;
+        // 更新しなかった: もう取込済みだったか（同じ結果を2回読んだとき）、送った後に変わったか
+        const { data: now, error: readError } = await client
+          .from('signage_entries').select('status').eq('id', id).maybeSingle();
+        if (readError) throw new Error(readError.message);
+        return (now as { status: string } | null)?.status === 'exported' ? ('already' as const) : ('changed' as const);
       },
     };
   },

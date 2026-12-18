@@ -52,9 +52,10 @@ function setup(opts: {
       },
       fetchDisplayTimeDefault: async () => '10',
       markExported: async (id) => {
-        if (opts.changedIds?.includes(id)) return false;
+        if (opts.changedIds?.includes(id)) return 'changed';
+        if (marked.includes(id)) return 'already';
         marked.push(id);
-        return true;
+        return 'marked';
       },
     }),
   };
@@ -110,6 +111,7 @@ describe('signage-hasekou-push: 送る', () => {
       [0, 999],
       [1000, 1999],
       [2000, 2999],
+      [2345, 3344],
     ]);
     expect(sent).toHaveLength(0);
   });
@@ -179,7 +181,10 @@ describe('signage-hasekou-push: 状態と取込済み', () => {
     expect(sent[1]!.url).toBe(`${RECEIVER}/api/csv-inbound/imports/7`);
     expect(marked).toEqual([pushEntries[0]!.id, pushEntries[2]!.id, pushEntries[3]!.id]);
     // 3枚目が欠けた最後の申請は変えない
-    expect(res.marking).toEqual({ marked: 3, changed: 0, partial: 1 });
+    expect(res.marking).toEqual({ marked: 3, already: 0, changed: 0, partial: 1 });
+    // 同じ結果をもう一度読んでも（応答が届かず画面が聞き直したとき）、変わったとは数えない
+    const again = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
+    expect(again.marking).toEqual({ marked: 0, already: 3, changed: 0, partial: 1 });
   });
 
   it('送った後に直された申請（版が違う）は取込済みにしない', async () => {
@@ -189,7 +194,7 @@ describe('signage-hasekou-push: 状態と取込済み', () => {
     );
     const res = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
     expect(marked).toEqual([pushEntries[2]!.id, pushEntries[3]!.id, pushEntries[pushEntries.length - 1]!.id]);
-    expect(res.marking).toEqual({ marked: 3, changed: 1, partial: 0 });
+    expect(res.marking).toEqual({ marked: 3, already: 0, changed: 1, partial: 0 });
   });
 
   it.each([

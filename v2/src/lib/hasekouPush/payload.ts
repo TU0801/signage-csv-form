@@ -169,17 +169,19 @@ export function entriesFullyApplied(entryRows: EntryRows[], appliedRowIndexes: n
 }
 
 /**
- * 承認済みを全件読む（PostgREST は1回 1000 行まで。fetchPage(from, to) は両端を含む範囲を返す）。
- * 並びは呼び出し側で固定する（作成日時の新しい順・同じなら id）
+ * 承認済みを全件読む（PostgREST は1回に返す行に上限がある。本番は 1000 行）。fetchPage(from, to) は両端を含む範囲を返す。
+ * 返った行の数だけ進め、空のページで終える（上限が pageSize より小さく設定されていても、途中で読み終えたことにしない。
+ * 欠けた CSV を送ると、受け側は CSV に出てこない行を消してしまう）。並びは呼び出し側で固定する（作成日時の新しい順・同じなら id）
  */
 export async function loadAllPages<T>(
   fetchPage: (from: number, to: number) => Promise<T[]>,
   pageSize = 1000,
 ): Promise<T[]> {
   const all: T[] = [];
-  for (let from = 0; ; from += pageSize) {
+  for (;;) {
+    const from = all.length;
     const page = await fetchPage(from, from + pageSize - 1);
+    if (page.length === 0) return all;
     all.push(...page);
-    if (page.length < pageSize) return all;
   }
 }
