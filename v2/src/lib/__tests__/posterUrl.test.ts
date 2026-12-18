@@ -33,6 +33,11 @@ describe('safePosterUrl', () => {
   it('クエリ（?v=）と、受け側が読めるように直した形は通す', () => {
     const base = 'https://example.supabase.co/storage/v1/object/public/poster-images/u1/';
     expect(safePosterUrl(`${base}a.png?v=2`)).toBe(`${base}a.png?v=2`);
+    // 画面が上げる画像の置き場の形（storage.ts の uploadPosterImage・poster-library.ts の uploadLibraryImage）は通る
+    const own = `${base.replace('u1/', '')}0b5d6f1e-1234-4abc-8def-0123456789ab/1734480000000_ab12cd.png`;
+    expect(safePosterUrl(own)).toBe(own);
+    const lib = `${base.replace('u1/', '')}library/common/1734480000000_ab12cd.jpg`;
+    expect(safePosterUrl(lib)).toBe(lib);
     // 空白は href で %20 になる（受け側も通す）
     expect(safePosterUrl(`${base}a b.png`)).toBe(`${base}a%20b.png`);
   });
