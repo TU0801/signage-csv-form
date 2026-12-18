@@ -39,8 +39,8 @@ export interface PushCaller {
 
 /** 押した管理者の権限で読み書きする口（JWT を付けた supabase クライアント） */
 export interface PushDb {
-  /** 承認済み（ready / exported）を作成日時の新しい順・id 順で、from〜to（両端を含む）だけ */
-  fetchApprovedPage(from: number, to: number): Promise<PushEntry[]>;
+  /** 承認済み（ready / exported）のうち、id が afterId より大きいもの（null なら最初から）を id の昇順で limit 件まで */
+  fetchApprovedPage(afterId: string | null, limit: number): Promise<PushEntry[]>;
   /** 設定 display_time_default（読めなければ undefined） */
   fetchDisplayTimeDefault(): Promise<string | undefined>;
   /**
@@ -188,7 +188,7 @@ export function createPushHandler(deps: PushDeps): (req: Request) => Promise<Res
 
     const build = async () => {
       const [entries, displayTimeDefault] = await Promise.all([
-        loadAllPages((from, to) => db.fetchApprovedPage(from, to)),
+        loadAllPages((afterId, limit) => db.fetchApprovedPage(afterId, limit)),
         db.fetchDisplayTimeDefault(),
       ]);
       return buildPushPayload({
@@ -196,7 +196,8 @@ export function createPushHandler(deps: PushDeps): (req: Request) => Promise<Res
         displayTimeDefault,
         supabaseUrl: deps.supabaseUrl,
         now: deps.now(),
-        requestedBy: caller.email,
+        // 受け側のログに残るので、メールアドレスではなく利用者 ID を送る
+        requestedBy: caller.id,
       });
     };
 

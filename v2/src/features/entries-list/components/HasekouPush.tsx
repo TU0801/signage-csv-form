@@ -10,6 +10,7 @@ import {
   missingImageLabel,
   receiverStateLabel,
   receiverStateVariant,
+  stopNextStep,
   stopReasonLabel,
 } from '../lib/hasekouPush';
 
@@ -209,7 +210,7 @@ export function HasekouPushResult({ push }: { push: HasekouPush }) {
 
           {stopLabel && (
             <p className="mt-1 text-amber-800">
-              止めた理由: {stopLabel}。長谷工のサイネージの画面で、手で取り込んでください。
+              止めた理由: {stopLabel}。{stopNextStep(status?.stopReason)}
             </p>
           )}
           {status?.message && <p className="mt-0.5 text-xs text-gray-700">{status.message}</p>}

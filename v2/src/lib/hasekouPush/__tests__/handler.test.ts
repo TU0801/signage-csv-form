@@ -27,7 +27,7 @@ function setup(opts: {
   const entries = opts.entries ?? pushEntries;
   const sent: Sent[] = [];
   const marked: string[] = [];
-  const pages: [number, number][] = [];
+  const pages: [string | null, number][] = [];
   const deps: PushDeps = {
     supabaseUrl: SB,
     inboundKey: 'inboundKey' in opts ? opts.inboundKey : KEY,
@@ -46,9 +46,12 @@ function setup(opts: {
       return (opts.receiver ?? (() => new Response(JSON.stringify({ importId: 7, state: 'preparing' }), { status: 202 })))(s);
     }) as unknown as typeof fetch,
     db: () => ({
-      fetchApprovedPage: async (from, to) => {
-        pages.push([from, to]);
-        return entries.slice(from, Math.min(to + 1, from + 1000));
+      fetchApprovedPage: async (afterId, limit) => {
+        pages.push([afterId, limit]);
+        return [...entries]
+          .filter((e) => afterId === null || e.id > afterId)
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+          .slice(0, Math.min(limit, 1000));
       },
       fetchDisplayTimeDefault: async () => '10',
       markExported: async (id) => {
@@ -103,15 +106,16 @@ describe('signage-hasekou-push: 押せる人', () => {
 
 describe('signage-hasekou-push: 送る', () => {
   it('preview は 1000 件を超える承認済みをページ送りで全部読み、件数を返す（送らない）', async () => {
-    const many = Array.from({ length: 2345 }, (_, i) => ({ ...pushEntries[0]!, id: `id-${i}`, inspection_co: i + 1 }));
+    const id = (i: number) => `id-${String(i).padStart(5, '0')}`;
+    const many = Array.from({ length: 2345 }, (_, i) => ({ ...pushEntries[0]!, id: id(i), inspection_co: i + 1 }));
     const { call, sent, pages } = setup({ entries: many });
     const res = (await (await call({ action: 'preview' })).json()) as Record<string, unknown>;
     expect(res).toMatchObject({ ok: true, entryCount: 2345, rowCount: 2345, configured: true, destination: 'haseko.example.test' });
     expect(pages).toEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
-      [2345, 3344],
+      [null, 1000],
+      [id(999), 1000],
+      [id(1999), 1000],
+      [id(2344), 1000],
     ]);
     expect(sent).toHaveLength(0);
   });
@@ -125,8 +129,10 @@ describe('signage-hasekou-push: 送る', () => {
     expect(sent[0]!.method).toBe('POST');
     expect(sent[0]!.url).toBe(`${RECEIVER}/api/csv-inbound/imports`);
     await verify(sent[0]!, '/api/csv-inbound/imports');
+    // 受け側のログに残るのは利用者 ID（メールアドレスは送らない）
     const body = JSON.parse(new TextDecoder().decode(sent[0]!.body!)) as { requestedBy: string };
-    expect(body.requestedBy).toBe('admin@example.com');
+    expect(body.requestedBy).toBe('u1');
+    expect(new TextDecoder().decode(sent[0]!.body!)).not.toContain('admin@example.com');
   });
 
   it('受け側が断ったら理由を返す（409 は取込中）', async () => {

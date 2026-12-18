@@ -13,4 +13,27 @@ describe('safePosterUrl', () => {
     expect(safePosterUrl('https://example.supabase.co/storage/v1/object/public/other/a.png')).toBeNull();
     expect(safePosterUrl(null)).toBeNull();
   });
+
+  // 長谷工のサイネージの受け口（PosterImageFetcher.IsAllowed。CsvInboundTests の同じ表）が断る形は、こちらでも通さない
+  it.each([
+    ['利用者の情報', 'https://x@example.supabase.co/storage/v1/object/public/poster-images/u1/a.png'],
+    ['「#」', 'https://example.supabase.co/storage/v1/object/public/poster-images/u1/a.png#1'],
+    ['空の「#」', 'https://example.supabase.co/storage/v1/object/public/poster-images/u1/a.png#'],
+    ['名前が無い', 'https://example.supabase.co/storage/v1/object/public/poster-images/'],
+    ['符号化した「/」', 'https://example.supabase.co/storage/v1/object/public/poster-images/a%2Fb.png'],
+    ['符号化した「.」', 'https://example.supabase.co/storage/v1/object/public/poster-images/%2e%2e/secret'],
+    ['符号化した「\\」', 'https://example.supabase.co/storage/v1/object/public/poster-images/a%5Cb.png'],
+    ['「..」', 'https://example.supabase.co/storage/v1/object/public/poster-images/a..png'],
+    ['長すぎる', `https://example.supabase.co/storage/v1/object/public/poster-images/${'a'.repeat(2048)}.png`],
+    ['ほかのポート', 'https://example.supabase.co:8443/storage/v1/object/public/poster-images/a.png'],
+  ])('%s の URL は通さない', (_label, url) => {
+    expect(safePosterUrl(url)).toBeNull();
+  });
+
+  it('クエリ（?v=）と、受け側が読めるように直した形は通す', () => {
+    const base = 'https://example.supabase.co/storage/v1/object/public/poster-images/u1/';
+    expect(safePosterUrl(`${base}a.png?v=2`)).toBe(`${base}a.png?v=2`);
+    // 空白は href で %20 になる（受け側も通す）
+    expect(safePosterUrl(`${base}a b.png`)).toBe(`${base}a%20b.png`);
+  });
 });

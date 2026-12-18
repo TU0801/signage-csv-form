@@ -90,6 +90,7 @@ export function buildPushPayload(params: {
   displayTimeDefault: string | number | null | undefined;
   supabaseUrl: string;
   now: Date;
+  /** 押した管理者の利用者 ID（受け側のログに残る。メールアドレスは送らない） */
   requestedBy?: string | null;
 }): PushPayload {
   const approved = filterApprovedEntries(params.entries);
@@ -126,6 +127,8 @@ export function buildPushPayload(params: {
     fileName,
     csvBase64: base64Encode(csvBytes),
     images: images.map((f) => ({ templateNo: f.baseName, url: f.url })),
+    // 受け側は読んだ行の数と比べ、違えば受けない（行の番号で取込済みにするため）
+    rowCount: rows.length,
   };
   const requestedBy = (params.requestedBy ?? '').slice(0, 200);
   if (requestedBy) json.requestedBy = requestedBy;
@@ -169,19 +172,44 @@ export function entriesFullyApplied(entryRows: EntryRows[], appliedRowIndexes: n
 }
 
 /**
- * 承認済みを全件読む（PostgREST は1回に返す行に上限がある。本番は 1000 行）。fetchPage(from, to) は両端を含む範囲を返す。
- * 返った行の数だけ進め、空のページで終える（上限が pageSize より小さく設定されていても、途中で読み終えたことにしない。
- * 欠けた CSV を送ると、受け側は CSV に出てこない行を消してしまう）。並びは呼び出し側で固定する（作成日時の新しい順・同じなら id）
+ * 承認済みを全件読む（PostgREST は1回に返す行に上限がある。本番は 1000 行）。
+ * fetchPage(afterId, limit) は、id が afterId より大きい行（afterId が null なら最初から）を id の昇順で limit 行まで返す。
+ * offset で読まず id の続きから読む（読んでいる途中に承認・差し戻し・取り下げがあっても、同じ申請を2回読んだり、
+ * 承認済みのままの申請を読み飛ばしたりしない。読み飛ばすと、受け側はその申請の行を CSV から消えた行として消してしまう）。
+ * 返った行の数だけ進め、空のページで終える（上限が limit より小さく設定されていても、途中で読み終えたことにしない）。
+ * 読み終えたら、作成日時の新しい順・同じなら id の順に並べる（CSV の行の並び。今までの読み方と同じ並び）
  */
-export async function loadAllPages<T>(
-  fetchPage: (from: number, to: number) => Promise<T[]>,
+export async function loadAllPages<T extends { id: string; created_at?: string | null }>(
+  fetchPage: (afterId: string | null, limit: number) => Promise<T[]>,
   pageSize = 1000,
 ): Promise<T[]> {
   const all: T[] = [];
+  let after: string | null = null;
   for (;;) {
-    const from = all.length;
-    const page = await fetchPage(from, from + pageSize - 1);
-    if (page.length === 0) return all;
-    all.push(...page);
+    const page = await fetchPage(after, pageSize);
+    if (page.length === 0) break;
+    for (const row of page) {
+      // id の昇順で、前のページの続きでなければ（読み方が約束と違う）、欠けや重なりがあるかもしれないので送らない
+      if (after !== null && !(row.id > after)) throw new Error('承認済みの申請を id の順に読めませんでした');
+      after = row.id;
+      all.push(row);
+    }
   }
+  return all.sort(compareCreatedDescIdAsc);
+}
+
+/** 作成日時の新しい順（無いものは先。Postgres の desc と同じ）・同じなら id の順 */
+function compareCreatedDescIdAsc(a: { id: string; created_at?: string | null }, b: { id: string; created_at?: string | null }): number {
+  const ca = a.created_at ?? null;
+  const cb = b.created_at ?? null;
+  if (ca !== cb) {
+    if (ca === null) return -1;
+    if (cb === null) return 1;
+    const ta = Date.parse(ca);
+    const tb = Date.parse(cb);
+    if (ta !== tb) return tb - ta;
+    // 同じミリ秒の中（マイクロ秒の違い）は文字列で比べる（同じ DB が返す同じ形の値）
+    if (ca !== cb) return ca < cb ? 1 : -1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }

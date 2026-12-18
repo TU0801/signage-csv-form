@@ -28,6 +28,7 @@ vi.mock('@/components/ui/ConfirmDialog', () => ({
 }));
 
 import { HasekouPushButton, HasekouPushResult, useHasekouPush } from '../components/HasekouPush';
+import { stopNextStep } from '../lib/hasekouPush';
 
 function HasekouPushPanel({ onMarked }: { onMarked: () => void }) {
   const push = useHasekouPush(onMarked);
@@ -114,8 +115,19 @@ describe('長谷工のサイネージへ送る', () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
     vi.useRealTimers();
-    expect(screen.getByText(/止めた理由: 消す予定が多すぎます（25行。しきい値 20行）/)).toBeInTheDocument();
+    // 手で取り込むときの取込元は「設備点検」（画面の既定の「えん」だと次の送信と二重になる）
+    expect(screen.getByText(/止めた理由: 消す予定が多すぎます（25行。しきい値 20行）/)).toHaveTextContent('取込元「設備点検」を選んで手で取り込んでください');
     expect(onMarked).not.toHaveBeenCalled();
+  });
+
+  it('止めた理由ごとに次にすることを出す（取込が重なっただけなら押し直す）', () => {
+    expect(stopNextStep('busy')).toBe('終わってから、もう一度押してください。');
+    expect(stopNextStep('busy')).not.toContain('手で取り込');
+    expect(stopNextStep('no_importable_rows')).toContain('端末ID');
+    for (const reason of ['images_missing', 'deletes_outside_csv', 'too_many_deletes']) {
+      expect(stopNextStep(reason)).toContain('取込元「設備点検」');
+    }
+    expect(stopNextStep(null)).toBeNull();
   });
 
   it('受け側が断ったら（取込中など）その文を出す', async () => {

@@ -38,11 +38,29 @@ export function stopReasonLabel(status: Pick<ReceiverStatus, 'stopReason' | 'cou
     case 'too_many_deletes':
       return `消す予定が多すぎます（${c.deleteTotal ?? 0}行。しきい値 ${c.maxDeletes ?? '-'}行）`;
     case 'images_missing':
-      return '取りに行けない画像があります';
+      return '「追加」の貼紙の画像がそろいません';
     case 'busy':
       return '長谷工のサイネージで別の取込が進んでいます';
     default:
       return String(status.stopReason);
+  }
+}
+
+/**
+ * 止まったときに次にすること。手で取り込むときは取込元「設備点検」を選ぶ（長谷工のサイネージの画面の既定は「えん」で、
+ * 「えん」で取り込むと、次に送ったときに同じ貼紙が二重に出る）。取込が重なっただけなら押し直す
+ */
+export function stopNextStep(stopReason: string | null | undefined): string | null {
+  switch (stopReason) {
+    case null:
+    case undefined:
+      return null;
+    case 'busy':
+      return '終わってから、もう一度押してください。';
+    case 'no_importable_rows':
+      return '申請の端末IDとテンプレートを確かめてください。';
+    default:
+      return '長谷工のサイネージの CSV 取込で、取込元「設備点検」を選んで手で取り込んでください（「えん」のままだと、次に送ったときに同じ貼紙が二重に出ます）。';
   }
 }
 
@@ -51,6 +69,7 @@ const MISSING_LABELS: Record<string, string> = {
   url_not_allowed: '取りに行けない URL です',
   fetch_failed: '取得できませんでした',
   too_large: '大きすぎます（20MB まで）',
+  too_many_pixels: '画素数が多すぎます（2500 万画素まで）',
   unsupported_type: 'PNG・JPEG ではありません',
   register_failed: '登録できませんでした',
 };

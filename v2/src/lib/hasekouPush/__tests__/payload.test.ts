@@ -46,18 +46,19 @@ describe('長谷工へ送る本文', () => {
     expect(Buffer.from(body.csvBase64, 'base64').equals(Buffer.from(manual))).toBe(true);
   });
 
-  it('本文は取り決めの JSON（fileName・csvBase64・images・requestedBy）', () => {
+  it('本文は取り決めの JSON（fileName・csvBase64・images・rowCount・requestedBy）', () => {
     const payload = buildPushPayload({
       entries: pushEntries,
       displayTimeDefault: '10',
       supabaseUrl: SB,
       now: NOW,
-      requestedBy: 'admin@example.com',
+      requestedBy: 'u1',
     });
     const body = JSON.parse(new TextDecoder().decode(payload.body)) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['csvBase64', 'fileName', 'images', 'requestedBy']);
+    expect(Object.keys(body).sort()).toEqual(['csvBase64', 'fileName', 'images', 'requestedBy', 'rowCount']);
     expect(body.fileName).toBe('設備点検_20261219_003000.csv');
-    expect(body.requestedBy).toBe('admin@example.com');
+    expect(body.requestedBy).toBe('u1');
+    expect(body.rowCount).toBe(payload.rowCount);
     // 画像は管理画面の追加画像 ZIP と同じ一覧（出せない URL の2枚目は入れない）
     const expected = filterApprovedEntries(pushEntries).flatMap((e) => customImageFiles(e as Parameters<typeof customImageFiles>[0]));
     expect(body.images).toEqual(expected.map((f) => ({ templateNo: f.baseName, url: f.url })));
@@ -80,6 +81,14 @@ describe('長谷工へ送る本文', () => {
       next += er.rowCount;
     }
     expect(next).toBe(payload.rowCount);
+  });
+
+  it('値の中の単独の CR はクォートする（受け側の取込が行を分けて番号がずれない）', () => {
+    const entry = { ...pushEntries[0]!, vendor_name: '試験\r設備' };
+    const payload = buildPushPayload({ entries: [entry], displayTimeDefault: '10', supabaseUrl: SB, now: NOW });
+    const text = new TextDecoder().decode(payload.csvBytes.subarray(3));
+    expect(text).toContain(',"試験\r設備",');
+    expect(payload.rowCount).toBe(1);
   });
 
   it('ファイル名は日本時間', () => {
@@ -108,25 +117,55 @@ describe('取込済みにしてよい申請', () => {
 });
 
 describe('承認済みの全件の読み込み（PostgREST の 1000 行の上限）', () => {
-  it('1000 件を超えてもページ送りで全部読み、空のページで終える', async () => {
-    const all = Array.from({ length: 2345 }, (_, i) => i);
-    const calls: [number, number][] = [];
-    const got = await loadAllPages(async (from, to) => {
-      calls.push([from, to]);
-      return all.slice(from, Math.min(to + 1, from + 1000));
-    });
-    expect(got).toEqual(all);
-    expect(calls).toEqual([
-      [0, 999],
-      [1000, 1999],
-      [2000, 2999],
-      [2345, 3344],
-    ]);
+  type Row = { id: string; created_at: string | null };
+  const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  /** id の続きから limit 件（PostgREST の gt・order・limit と同じ。返す件数の上限 cap） */
+  const pager = (rows: () => Row[], cap = 1000, calls?: [string | null, number][]) => async (after: string | null, limit: number) => {
+    calls?.push([after, limit]);
+    return rows()
+      .filter((r) => after === null || r.id > after)
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .slice(0, Math.min(limit, cap));
+  };
+
+  it('1000 件を超えても id の続きから全部読み、空のページで終え、作成日時の新しい順・id の順に並べる', async () => {
+    const all: Row[] = Array.from({ length: 2345 }, (_, i) => ({ id: id(i), created_at: `2026-12-${String((i % 28) + 1).padStart(2, '0')}T00:00:00+00:00` }));
+    const calls: [string | null, number][] = [];
+    const got = await loadAllPages(pager(() => all, 1000, calls));
+    expect(got).toHaveLength(2345);
+    expect(new Set(got.map((r) => r.id)).size).toBe(2345);
+    expect(calls.map((c) => c[0])).toEqual([null, id(999), id(1999), id(2344)]);
+    // 並び: 作成日時の新しい順、同じなら id の順
+    for (let i = 1; i < got.length; i++) {
+      const [a, b] = [got[i - 1]!, got[i]!];
+      expect(a.created_at! > b.created_at! || (a.created_at === b.created_at && a.id < b.id)).toBe(true);
+    }
   });
 
   it('上限が 1000 より小さい設定でも、途中で読み終えたことにしない', async () => {
-    const all = Array.from({ length: 1234 }, (_, i) => i);
-    const got = await loadAllPages(async (from, to) => all.slice(from, Math.min(to + 1, from + 500)));
-    expect(got).toEqual(all);
+    const all: Row[] = Array.from({ length: 1234 }, (_, i) => ({ id: id(i), created_at: null }));
+    expect(await loadAllPages(pager(() => all, 500))).toHaveLength(1234);
+  });
+
+  it('読んでいる途中に承認・差し戻しがあっても、同じ申請を2回読まず、承認済みのままの申請を読み飛ばさない', async () => {
+    let rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: id(i * 10), created_at: '2026-12-01T00:00:00+00:00' }));
+    let n = 0;
+    const got = await loadAllPages(async (after, limit) => {
+      const page = await pager(() => rows, 2)(after, limit);
+      n++;
+      // 1ページ目を読んだ後に、前の方の申請（id 0）を差し戻し、前の方に新しい承認（id 5）を足す
+      if (n === 1) rows = [...rows.filter((r) => r.id !== id(0)), { id: id(5), created_at: '2026-12-02T00:00:00+00:00' }];
+      return page;
+    });
+    const ids = got.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    // 承認済みのままの申請（10・20・30・40）は全部入る
+    for (const keep of [10, 20, 30, 40]) expect(ids).toContain(id(keep));
+  });
+
+  it('id の順に返らない読み方なら、送らずに止める', async () => {
+    const rows: Row[] = [{ id: id(2), created_at: null }, { id: id(1), created_at: null }];
+    let n = 0;
+    await expect(loadAllPages(async () => (n++ === 0 ? rows : []))).rejects.toThrow('id の順');
   });
 });

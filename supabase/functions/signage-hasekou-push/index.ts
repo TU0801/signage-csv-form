@@ -48,14 +48,14 @@ const handler = createPushHandler({
   db(jwt: string) {
     const client = asCaller(jwt);
     return {
-      async fetchApprovedPage(from: number, to: number) {
-        const { data, error } = await client
+      // id の続きから読む（offset で読むと、読んでいる途中の承認・差し戻しで重なり・読み飛ばしが起きる）。並べ替えは中身の側でする
+      async fetchApprovedPage(afterId: string | null, limit: number) {
+        let query = client
           .from('signage_entries')
           .select(PUSH_ENTRY_COLUMNS)
-          .in('status', ['ready', 'exported'])
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to);
+          .in('status', ['ready', 'exported']);
+        if (afterId !== null) query = query.gt('id', afterId);
+        const { data, error } = await query.order('id', { ascending: true }).limit(limit);
         if (error) throw new Error(error.message);
         return data ?? [];
       },

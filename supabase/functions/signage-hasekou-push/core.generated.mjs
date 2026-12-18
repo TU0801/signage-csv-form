@@ -92,7 +92,7 @@ function extraPosterBaseName(entry, index) {
 function escapeCsvField(v) {
   if (v == null) return "";
   const s = String(v);
-  return s.includes(",") || s.includes('"') || s.includes("\n") ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r") ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function jstAdminCsvClock(now) {
   return {
@@ -196,12 +196,22 @@ function buildAdminCsvRows(data, displayTimeDefault, extraPosterUrlOk, clock) {
 }
 
 // v2/src/lib/posterFiles.ts
+var POSTER_PATH_PREFIX = "/storage/v1/object/public/poster-images/";
+var MAX_POSTER_URL_LENGTH = 2048;
 function posterUrlForProject(url, supabaseUrl) {
   if (!url) return null;
   try {
     const u = new URL(url);
     const base = new URL(supabaseUrl);
-    return (u.protocol === "https:" || u.protocol === "http:") && u.origin === base.origin && u.pathname.startsWith("/storage/v1/object/public/poster-images/") ? u.href : null;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (u.origin !== base.origin || u.username !== "" || u.password !== "") return null;
+    if (!u.pathname.startsWith(POSTER_PATH_PREFIX) || u.pathname.length <= POSTER_PATH_PREFIX.length) return null;
+    const href = u.href;
+    if (href.length > MAX_POSTER_URL_LENGTH || href.includes("#") || href.includes("..") || href.includes("\\")) return null;
+    if (/%2e|%2f|%5c/i.test(href) || /\s/.test(href) || [...href].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) {
+      return null;
+    }
+    return href;
   } catch {
     return null;
   }
@@ -349,7 +359,9 @@ function buildPushPayload(params) {
   const json2 = {
     fileName,
     csvBase64: base64Encode(csvBytes),
-    images: images.map((f) => ({ templateNo: f.baseName, url: f.url }))
+    images: images.map((f) => ({ templateNo: f.baseName, url: f.url })),
+    // 受け側は読んだ行の数と比べ、違えば受けない（行の番号で取込済みにするため）
+    rowCount: rows.length
   };
   const requestedBy = (params.requestedBy ?? "").slice(0, 200);
   if (requestedBy) json2.requestedBy = requestedBy;
@@ -384,12 +396,30 @@ function entriesFullyApplied(entryRows, appliedRowIndexes) {
 }
 async function loadAllPages(fetchPage, pageSize = 1e3) {
   const all = [];
+  let after = null;
   for (; ; ) {
-    const from = all.length;
-    const page = await fetchPage(from, from + pageSize - 1);
-    if (page.length === 0) return all;
-    all.push(...page);
+    const page = await fetchPage(after, pageSize);
+    if (page.length === 0) break;
+    for (const row of page) {
+      if (after !== null && !(row.id > after)) throw new Error("承認済みの申請を id の順に読めませんでした");
+      after = row.id;
+      all.push(row);
+    }
   }
+  return all.sort(compareCreatedDescIdAsc);
+}
+function compareCreatedDescIdAsc(a, b) {
+  const ca = a.created_at ?? null;
+  const cb = b.created_at ?? null;
+  if (ca !== cb) {
+    if (ca === null) return -1;
+    if (cb === null) return 1;
+    const ta = Date.parse(ca);
+    const tb = Date.parse(cb);
+    if (ta !== tb) return tb - ta;
+    if (ca !== cb) return ca < cb ? 1 : -1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 // v2/src/lib/hasekouPush/handler.ts
@@ -488,7 +518,7 @@ function createPushHandler(deps) {
     const configured = key.length > 0 && importsUrl !== null;
     const build = async () => {
       const [entries, displayTimeDefault] = await Promise.all([
-        loadAllPages((from, to) => db.fetchApprovedPage(from, to)),
+        loadAllPages((afterId, limit) => db.fetchApprovedPage(afterId, limit)),
         db.fetchDisplayTimeDefault()
       ]);
       return buildPushPayload({
@@ -496,7 +526,8 @@ function createPushHandler(deps) {
         displayTimeDefault,
         supabaseUrl: deps.supabaseUrl,
         now: deps.now(),
-        requestedBy: caller.email
+        // 受け側のログに残るので、メールアドレスではなく利用者 ID を送る
+        requestedBy: caller.id
       });
     };
     if (body.action === "preview") {

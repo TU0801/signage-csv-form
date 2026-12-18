@@ -115,11 +115,15 @@ export function extraPosterBaseName(
   return `${customImageBaseName(entry)}_${index + 2}`;
 }
 
-/** CSVフィールドのエスケープ（カンマ・ダブルクォート・LF を含む場合だけクォート。v1 escapeCSVField） */
+/**
+ * CSVフィールドのエスケープ（カンマ・ダブルクォート・LF・CR を含む場合だけクォート。v1 escapeCSVField に CR を足した）。
+ * CR を足したのは、値の中の単独の CR（LF の無い \r）をクォートしないと、長谷工のサイネージの取込（CsvHelper）が
+ * そこで行を分けてしまうため（行の番号がずれる）。CR を含まない値の出力は v1 と同じ
+ */
 function escapeCsvField(v: unknown): string {
   if (v == null) return '';
   const s = String(v);
-  return s.includes(',') || s.includes('"') || s.includes('\n') ? '"' + s.replace(/"/g, '""') + '"' : s;
+  return s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r') ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
 /**
