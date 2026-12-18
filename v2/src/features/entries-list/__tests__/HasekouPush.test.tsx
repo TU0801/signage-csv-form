@@ -1,0 +1,134 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+
+const api = vi.hoisted(() => ({
+  previewHasekouPush: vi.fn(),
+  startHasekouPush: vi.fn(),
+  fetchHasekouPushStatus: vi.fn(),
+}));
+vi.mock('@/lib/api/hasekou-push', () => api);
+vi.mock('@/lib/supabase', () => ({ SUPABASE_URL: 'https://example.test', supabase: {}, TABLES: {}, RPC: {} }));
+vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ addToast: vi.fn() }) }));
+// jsdom には <dialog> の showModal が無いので、確認の窓は文と「送る」だけを描く
+vi.mock('@/components/ui/ConfirmDialog', () => ({
+  ConfirmDialog: (p: { open: boolean; message: string; onConfirm: () => void; onClose: () => void }) =>
+    p.open ? (
+      <div>
+        <p>{p.message}</p>
+        <button
+          onClick={() => {
+            p.onConfirm();
+            p.onClose();
+          }}
+        >
+          送る
+        </button>
+      </div>
+    ) : null,
+}));
+
+import { HasekouPushButton, HasekouPushResult, useHasekouPush } from '../components/HasekouPush';
+
+function HasekouPushPanel({ onMarked }: { onMarked: () => void }) {
+  const push = useHasekouPush(onMarked);
+  return (
+    <>
+      <HasekouPushButton push={push} />
+      <HasekouPushResult push={push} />
+    </>
+  );
+}
+
+const finished = {
+  importId: 12,
+  state: 'applied',
+  stopReason: null,
+  counts: { add: 3, rebuild: 1, scheduleOnly: 0, unchanged: 5, delete: 2, noDevice: 1, invalid: 0 },
+  failedDevices: [{ deviceNumber: 'demo1A01', message: '時間切れ' }],
+  committed: true,
+  finished: true,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.previewHasekouPush.mockResolvedValue({
+    ok: true, entryCount: 9, rowCount: 11, readyCount: 4, imageCount: 2, configured: true, destination: 'haseko.example.test',
+  });
+  api.startHasekouPush.mockResolvedValue({ ok: true, importId: 12, ticket: 't', entryCount: 9, rowCount: 11, imageCount: 2 });
+});
+
+describe('長谷工のサイネージへ送る', () => {
+  it('件数を確かめてから送り、終わるまで押せず、結果の件数・配信に失敗した端末・取込済みにした数を出す', async () => {
+    vi.useFakeTimers();
+    api.fetchHasekouPushStatus
+      .mockResolvedValueOnce({ ok: true, status: { importId: 12, state: 'running', stopReason: null, committed: false, finished: false, done: 1, total: 3 }, marking: null })
+      .mockResolvedValueOnce({ ok: true, status: finished, marking: { marked: 4, changed: 0, partial: 1 } });
+    const onMarked = vi.fn();
+    render(<HasekouPushPanel onMarked={onMarked} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '長谷工のサイネージへ送る' }));
+    });
+    expect(screen.getByText(/承認済み 9件（CSV 11行・追加の貼紙の画像 2枚）/)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    });
+    expect(api.startHasekouPush).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '反映中...' })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(screen.getByText('反映中', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '反映中...' })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    vi.useRealTimers();
+    expect(api.fetchHasekouPushStatus).toHaveBeenLastCalledWith(12, 't');
+    expect(screen.getByText('反映済み')).toBeInTheDocument();
+    expect(screen.getByText('作り直し').nextSibling).toHaveTextContent('1');
+    expect(screen.getByText('demo1A01')).toBeInTheDocument();
+    expect(screen.getByText(/取込済みにした申請/)).toHaveTextContent('取込済みにした申請 4件・一部の行が反映されなかったので未取込のまま 1件');
+    expect(onMarked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '長谷工のサイネージへ送る' })).toBeEnabled();
+  });
+
+  it('止めたときは理由を出し、取込済みにしない', async () => {
+    vi.useFakeTimers();
+    api.fetchHasekouPushStatus.mockResolvedValueOnce({
+      ok: true,
+      status: { ...finished, state: 'stopped', stopReason: 'too_many_deletes', counts: { deleteTotal: 25, maxDeletes: 20 }, committed: false, failedDevices: [] },
+      marking: null,
+    });
+    const onMarked = vi.fn();
+    render(<HasekouPushPanel onMarked={onMarked} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '長谷工のサイネージへ送る' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    vi.useRealTimers();
+    expect(screen.getByText(/止めた理由: 消す予定が多すぎます（25行。しきい値 20行）/)).toBeInTheDocument();
+    expect(onMarked).not.toHaveBeenCalled();
+  });
+
+  it('受け側が断ったら（取込中など）その文を出す', async () => {
+    api.startHasekouPush.mockResolvedValue({ ok: false, reason: 'busy', message: '取込中です' });
+    render(<HasekouPushPanel onMarked={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '長谷工のサイネージへ送る' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    });
+    await waitFor(() => expect(screen.getByText('取込中です')).toBeInTheDocument());
+    expect(api.fetchHasekouPushStatus).not.toHaveBeenCalled();
+  });
+
+});

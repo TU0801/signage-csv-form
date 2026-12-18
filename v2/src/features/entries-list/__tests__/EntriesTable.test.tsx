@@ -41,6 +41,11 @@ vi.mock('@/features/approval/components/EntryDetailModal', () => ({ EntryDetailM
 vi.mock('@/features/inspection-portal/components/SendBackDialog', () => ({ SendBackDialog: () => null }));
 vi.mock('@/lib/api/portal', () => ({ reviewEntry: vi.fn() }));
 vi.mock('../components/EntryEditModal', () => ({ EntryEditModal: () => null }));
+vi.mock('@/lib/api/hasekou-push', () => ({
+  previewHasekouPush: vi.fn(),
+  startHasekouPush: vi.fn(),
+  fetchHasekouPushStatus: vi.fn(),
+}));
 
 import { EntriesTable } from '../components/EntriesTable';
 
@@ -75,5 +80,16 @@ describe('EntriesTable（承認の取り消し: 修正依頼1024 F1）', () => {
     render(<EntriesTable />);
     expect(screen.getByRole('button', { name: '差戻し' })).toBeInTheDocument();
     auth.state.profile = null;
+  });
+});
+
+describe('EntriesTable（長谷工のサイネージへ送る）', () => {
+  it.each([
+    ['管理者', 'admin', true],
+    ['管理会社', 'management', false],
+  ])('%s のときボタンを出すか: %s → %s', (_label, role, shown) => {
+    auth.state.profile = { role };
+    render(<EntriesTable />);
+    expect(screen.queryByRole('button', { name: '長谷工のサイネージへ送る' }) !== null).toBe(shown);
   });
 });

@@ -135,18 +135,63 @@ export function generateAdminCsv(
   extraPosterUrlOk?: (url: string) => boolean,
 ): string {
   if (data.length === 0) return '';
+  const { header, rows } = buildAdminCsvRows(data, displayTimeDefault, extraPosterUrlOk, localAdminCsvClock(new Date()));
+  return [header, ...rows.map((r) => r.line)].join('\n');
+}
 
-  const now = new Date();
-  // 変更日は UTC の日付、変更日時の時刻はローカル時刻（v1 と同じ混在。JST 0:00〜8:59 は日付が前日になる）
-  const dateStr = now.toISOString().split('T')[0]!.replace(/-/g, '/');
-  const timeStr = now.toTimeString().substring(0, 8);
+/** CSV の変更日・変更日時に入れる日付と時刻 */
+export interface AdminCsvClock {
+  /** 変更日（YYYY/MM/DD） */
+  dateStr: string;
+  /** 変更日時の時刻（HH:MM:SS） */
+  timeStr: string;
+}
 
-  const csvRows = [CSV_HEADERS.join(',')];
+/**
+ * 画面で出すときの日付と時刻: 変更日は UTC の日付、変更日時の時刻は端末のローカル時刻
+ * （v1 と同じ混在。JST 0:00〜8:59 は日付が前日になる）
+ */
+export function localAdminCsvClock(now: Date): AdminCsvClock {
+  return {
+    dateStr: now.toISOString().split('T')[0]!.replace(/-/g, '/'),
+    timeStr: now.toTimeString().substring(0, 8),
+  };
+}
+
+/**
+ * 日本の画面で出したときと同じ日付と時刻（時刻は JST）。サーバー（時計が UTC の Edge Function）から送る CSV 用。
+ * 受け側（hasekou）の取込は変更日・変更日時を変更の判定に使わないので、ずれても取込の結果は変わらない
+ */
+export function jstAdminCsvClock(now: Date): AdminCsvClock {
+  return {
+    dateStr: now.toISOString().split('T')[0]!.replace(/-/g, '/'),
+    timeStr: new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().substring(11, 19),
+  };
+}
+
+/** CSV の1行（見出しを除く）と、その行を作った申請（data の添字） */
+export interface AdminCsvRow {
+  entryIndex: number;
+  line: string;
+}
+
+/**
+ * generateAdminCsv の中身。行ごとに、どの申請から作ったかを返す（2枚目以降の貼紙は同じ申請の行が続く。
+ * 掲示備考・案内文はクォートの中に改行を含むので、出来上がった CSV を改行で分けて数えない）
+ */
+export function buildAdminCsvRows(
+  data: CsvSourceEntry[],
+  displayTimeDefault: string | number | null | undefined,
+  extraPosterUrlOk: ((url: string) => boolean) | undefined,
+  clock: AdminCsvClock,
+): { header: string; rows: AdminCsvRow[] } {
+  const { dateStr, timeStr } = clock;
+  const rows: AdminCsvRow[] = [];
 
   const formatDate = (d: string | null | undefined) => (d ? d.replace(/-/g, '/') : '');
   const defaultTime = displayTimeDefault || 6;
 
-  data.forEach((entry) => {
+  data.forEach((entry, entryIndex) => {
     const displayTime = entry.display_duration || defaultTime;
     const displayTimeFormatted = `0:00:${String(displayTime).padStart(2, '0')}`;
 
@@ -197,7 +242,7 @@ export function generateAdminCsv(
       posterTypeText, // 貼紙区分
     ];
 
-    csvRows.push(values.map(escapeCsvField).join(','));
+    rows.push({ entryIndex, line: values.map(escapeCsvField).join(',') });
 
     // 2枚目以降の貼紙（修正依頼1025 D3）: 同じ物件・端末・表示期間で、追加の貼紙と同じ形の行を枚数分足す
     // 添字 i は ZIP のファイル名（extraPosterBaseName の _n）と同じ数え方のまま（飛ばした分は番号が空く）
@@ -212,9 +257,9 @@ export function generateAdminCsv(
       extraValues[11] = ''; // 掲示板用案内文
       extraValues[12] = extraPosterPosition(extra, frameNo); // frame_No
       extraValues[27] = '追加'; // 貼紙区分
-      csvRows.push(extraValues.map(escapeCsvField).join(','));
+      rows.push({ entryIndex, line: extraValues.map(escapeCsvField).join(',') });
     });
   });
 
-  return csvRows.join('\n');
+  return { header: CSV_HEADERS.join(','), rows };
 }

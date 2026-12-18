@@ -19,6 +19,7 @@ import type { DbEntry } from '@/types/database';
 import { EntriesFilters } from './EntriesFilters';
 import { EntryActions } from './EntryActions';
 import { EntryEditModal } from './EntryEditModal';
+import { HasekouPushButton, HasekouPushResult, useHasekouPush } from './HasekouPush';
 import { useEntriesTable } from '../hooks/useEntriesTable';
 import { useEntriesFilters } from '../hooks/useEntriesFilters';
 import { useEntryLookups } from '../hooks/useEntryLookups';
@@ -63,6 +64,7 @@ export function EntriesTable() {
   const { filters, updateFilter, clearFilters } = useEntriesFilters();
   // 管理会社は自社物件の承認済みを閲覧・出力し、未取込なら差し戻せる（削除・編集・取込状態の変更は管理者だけ）
   const isManagement = useAuthStore((s) => s.profile?.role === 'management');
+  const isAdmin = useAuthStore((s) => s.profile?.role === 'admin');
   const { entries, loading, error, refetch } = useEntriesTable(filters);
   const lookups = useEntryLookups();
   const { addToast } = useToast();
@@ -98,6 +100,8 @@ export function EntriesTable() {
     setSelectedIds(new Set());
     await refetch();
   }, [refetch]);
+  // 長谷工のサイネージへ送る（管理者だけ）。取込済みにした申請があれば一覧を読み直す
+  const hasekouPush = useHasekouPush(() => void reload());
 
   const handleSort = (column: EntrySortColumn) => {
     const next = toggleEntrySort(sort, column);
@@ -197,9 +201,12 @@ export function EntriesTable() {
             <h2 className="text-sm font-semibold text-gray-900">
               承認済み ({entries.length}件)
             </h2>
-            <Button variant="ghost" size="sm" onClick={reload} disabled={loading}>
-              {loading ? '読み込み中...' : '更新'}
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {isAdmin && <HasekouPushButton push={hasekouPush} />}
+              <Button variant="ghost" size="sm" onClick={reload} disabled={loading}>
+                {loading ? '読み込み中...' : '更新'}
+              </Button>
+            </div>
           </div>
           <div className="mt-2">
             <EntryActions
@@ -213,6 +220,7 @@ export function EntriesTable() {
               readOnly={isManagement}
             />
           </div>
+          {isAdmin && <HasekouPushResult push={hasekouPush} />}
         </CardHeader>
         <CardContent className="p-0">
           {error ? (
