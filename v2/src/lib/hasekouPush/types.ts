@@ -27,7 +27,7 @@ export interface ReceiverCounts {
   delete: number;
   noDevice: number;
   invalid: number;
-  /** 表示終了日が日本時間の今日より前なので取り込まなかった行の数（受け側の古い版には無い） */
+  /** 表示終了日が日本時間の今日以前なので取り込まなかった行の数（受け側の古い版には無い） */
   ended: number;
   deleteTotal: number;
   maxDeletes: number;
@@ -54,7 +54,7 @@ export interface ReceiverStatus {
   images?: { registered?: number; alreadyRegistered?: number; missing?: ReceiverMissingImage[] } | null;
   appliedRowIndexes?: number[] | null;
   /**
-   * 表示終了日が日本時間の今日より前なので取り込まなかった行の番号（appliedRowIndexes と同じ数え方。見出しを除いて 0 から）。
+   * 表示終了日が日本時間の今日以前なので取り込まなかった行の番号（appliedRowIndexes と同じ数え方。見出しを除いて 0 から）。
    * 受け側の古い版には無い（無ければ空とみなす）
    */
   endedRowIndexes?: number[] | null;
