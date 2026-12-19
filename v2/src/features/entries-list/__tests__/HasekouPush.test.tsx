@@ -96,6 +96,42 @@ describe('長谷工のサイネージへ送る', () => {
     expect(screen.getByRole('button', { name: '長谷工のサイネージへ送る' })).toBeEnabled();
   });
 
+  it('期間が終わった（取り込まない）行の件数を出す。受け側の古い版（ended が無い）では 0 と出す', async () => {
+    vi.useFakeTimers();
+    api.fetchHasekouPushStatus.mockResolvedValueOnce({
+      ok: true,
+      status: { ...finished, counts: { add: 0, rebuild: 0, scheduleOnly: 0, unchanged: 3, delete: 0, ended: 4 }, failedDevices: [] },
+      marking: { marked: 2, already: 0, changed: 0, partial: 0 },
+    });
+    const { unmount } = render(<HasekouPushPanel onMarked={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '長谷工のサイネージへ送る' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(screen.getByText('反映済み')).toBeInTheDocument();
+    expect(screen.getByText('期間が終わった（取り込まない）').nextSibling).toHaveTextContent('4');
+    unmount();
+
+    api.fetchHasekouPushStatus.mockResolvedValueOnce({ ok: true, status: finished, marking: { marked: 4, changed: 0, partial: 1 } });
+    render(<HasekouPushPanel onMarked={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '長谷工のサイネージへ送る' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '送る' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    vi.useRealTimers();
+    expect(screen.getByText('期間が終わった（取り込まない）').nextSibling).toHaveTextContent('0');
+  });
+
   it('止めたときは理由を出し、取込済みにしない', async () => {
     vi.useFakeTimers();
     api.fetchHasekouPushStatus.mockResolvedValueOnce({

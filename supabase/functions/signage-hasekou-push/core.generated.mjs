@@ -376,8 +376,8 @@ function buildPushPayload(params) {
     csvBytes
   };
 }
-function entriesFullyApplied(entryRows, appliedRowIndexes) {
-  const applied = new Set(appliedRowIndexes);
+function entriesFullyApplied(entryRows, doneRowIndexes) {
+  const applied = new Set(doneRowIndexes);
   const toMark = [];
   let partial = 0;
   for (const er of entryRows) {
@@ -638,7 +638,8 @@ function createPushHandler(deps) {
           rowCount
         }));
         const applied = Array.isArray(status.appliedRowIndexes) ? status.appliedRowIndexes : [];
-        const { toMark, partial } = entriesFullyApplied(entryRows, applied);
+        const ended = Array.isArray(status.endedRowIndexes) ? status.endedRowIndexes : [];
+        const { toMark, partial } = entriesFullyApplied(entryRows, [...applied, ...ended]);
         const counts = { marked: 0, already: 0, changed: 0 };
         try {
           for (let i = 0; i < toMark.length; i += 10) {
