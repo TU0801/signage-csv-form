@@ -157,4 +157,6 @@ export const EDGE_FUNCTIONS = {
   adminUsers: 'signage-admin-users',
   /** AI-OCR（Claude Haiku。キー ANTHROPIC_API_KEY が未設定なら 503） */
   aiOcr: 'signage-ai-ocr',
+  /** 長谷工のサイネージ（hasekou）へ承認済み全件の CSV を送る（管理者だけ。送り先の鍵と URL が未設定なら 503） */
+  hasekouPush: 'signage-hasekou-push',
 } as const;

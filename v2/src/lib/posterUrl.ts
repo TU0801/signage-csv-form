@@ -1,4 +1,5 @@
 import { SUPABASE_URL } from '@/lib/supabase';
+import { posterUrlForProject } from './posterFiles';
 
 /**
  * 追加画像の URL を、このプロジェクトの poster-images（公開バケット）のものだけに限る。
@@ -6,15 +7,9 @@ import { SUPABASE_URL } from '@/lib/supabase';
  * 点検一覧の詳細（inspection-portal）と承認待ちの「追加登録された画像」で共通に使う
  */
 export function safePosterUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
+  // SUPABASE_URL を読むのも try の中（読めない環境では今までどおり null）
   try {
-    const u = new URL(url);
-    const base = new URL(SUPABASE_URL);
-    return (u.protocol === 'https:' || u.protocol === 'http:') &&
-      u.origin === base.origin &&
-      u.pathname.startsWith('/storage/v1/object/public/poster-images/')
-      ? u.href
-      : null;
+    return posterUrlForProject(url, SUPABASE_URL);
   } catch {
     return null;
   }
