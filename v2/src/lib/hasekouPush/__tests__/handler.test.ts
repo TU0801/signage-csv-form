@@ -193,6 +193,43 @@ describe('signage-hasekou-push: 状態と取込済み', () => {
     expect(again.marking).toEqual({ marked: 0, already: 3, changed: 0, partial: 1 });
   });
 
+  it('期間が終わったので取り込まなかった行（endedRowIndexes）も済んだ行に数え、反映された行と合わせて全部済んだ申請を取込済みにする', async () => {
+    // [0] は全部期間が終わった・最後の申請は 4・5 行目が反映され 6 行目は期間が終わった。[3] は反映も期間切れも無い
+    const { call, marked, start } = await started(() =>
+      status({ appliedRowIndexes: [1, 2, 4, 5], endedRowIndexes: [0, 6], counts: { ended: 2 } }),
+    );
+    const res = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
+    expect(marked).toEqual([pushEntries[0]!.id, pushEntries[2]!.id, pushEntries[pushEntries.length - 1]!.id]);
+    expect(res.marking).toEqual({ marked: 3, already: 0, changed: 0, partial: 1 });
+  });
+
+  it('全部の行の期間が終わって配信なしで反映済みになったときも、取込済みにする', async () => {
+    const { call, marked, start } = await started(() =>
+      status({ appliedRowIndexes: [], endedRowIndexes: [0, 1, 2, 3, 4, 5, 6], counts: { ended: 7 } }),
+    );
+    const res = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
+    expect(marked).toEqual([pushEntries[0]!.id, pushEntries[2]!.id, pushEntries[3]!.id, pushEntries[pushEntries.length - 1]!.id]);
+    expect(res.marking).toEqual({ marked: 4, already: 0, changed: 0, partial: 0 });
+  });
+
+  it('受け側の古い版（endedRowIndexes が無い・null）でも今までどおり反映された行だけで決める', async () => {
+    for (const over of [{}, { endedRowIndexes: null }]) {
+      const { call, marked, start } = await started(() => status({ appliedRowIndexes: [0, 1, 2, 3, 4, 5], ...over }));
+      const res = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
+      expect(marked).toEqual([pushEntries[0]!.id, pushEntries[2]!.id, pushEntries[3]!.id]);
+      expect(res.marking).toEqual({ marked: 3, already: 0, changed: 0, partial: 1 });
+    }
+  });
+
+  it('止めたときは期間が終わった行があっても何も変えない', async () => {
+    const { call, marked, start } = await started(() =>
+      status({ state: 'stopped', stopReason: 'too_many_deletes', committed: false, appliedRowIndexes: [], endedRowIndexes: [0, 1, 2, 3, 4, 5, 6] }),
+    );
+    const res = (await (await call({ action: 'status', importId: 7, ticket: start.ticket })).json()) as PushStatusResult;
+    expect(res.marking).toBeNull();
+    expect(marked).toEqual([]);
+  });
+
   it('送った後に直された申請（版が違う）は取込済みにしない', async () => {
     const { call, marked, start } = await started(
       () => status({ appliedRowIndexes: [0, 1, 2, 3, 4, 5, 6] }),

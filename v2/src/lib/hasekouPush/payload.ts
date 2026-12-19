@@ -146,14 +146,15 @@ export function buildPushPayload(params: {
 }
 
 /**
- * 取込済みにしてよい申請: 未取込（ready）で、その申請の CSV の行が全部「反映が確定した行」に入っているもの。
+ * 取込済みにしてよい申請: 未取込（ready）で、その申請の CSV の行が全部「済んだ行」に入っているもの。
+ * 済んだ行は、反映が確定した行（appliedRowIndexes）と、期間が終わったので取り込まなかった行（endedRowIndexes）を合わせたもの。
  * 行が1つも無い申請（CSV に出なかった）は対象にしない
  */
-export function entriesFullyApplied(entryRows: EntryRows[], appliedRowIndexes: number[]): {
+export function entriesFullyApplied(entryRows: EntryRows[], doneRowIndexes: number[]): {
   toMark: EntryRows[];
   partial: number;
 } {
-  const applied = new Set(appliedRowIndexes);
+  const applied = new Set(doneRowIndexes);
   const toMark: EntryRows[] = [];
   let partial = 0;
   for (const er of entryRows) {

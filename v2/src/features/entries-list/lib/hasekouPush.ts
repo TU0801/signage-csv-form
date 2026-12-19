@@ -85,6 +85,7 @@ export const COUNT_ITEMS: { key: keyof ReceiverCounts; label: string }[] = [
   { key: 'scheduleOnly', label: '予定だけ変更' },
   { key: 'unchanged', label: '変更なし' },
   { key: 'delete', label: '削除' },
+  { key: 'ended', label: '期間が終わった（取り込まない）' },
   { key: 'noDevice', label: '取り込まない（端末なし）' },
   { key: 'invalid', label: '取り込まない（読めない行）' },
 ];

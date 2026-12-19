@@ -17,8 +17,8 @@ import type { PushFailure, PushMarking, PushPreview, PushStarted, PushStatusResu
  * 操作（POST の JSON の action）:
  *   preview: 承認済みの全件から CSV を作り、件数だけ返す（送る前の確認の窓に出す）
  *   start:   CSV と画像の一覧を署名して受け側へ POST する。受け側の importId と、取込済みにする申請の対応（札）を返す
- *   status:  受け側の状態を署名して GET する。反映が確定したら（finished かつ committed）、行が全部反映された未取込の申請を
- *            取込済みにする（押した管理者の JWT で更新するので、監査ログに管理者が残る）
+ *   status:  受け側の状態を署名して GET する。反映が確定したら（finished かつ committed）、行が全部済んだ（反映された・
+ *            期間が終わったので取り込まなかった）未取込の申請を取込済みにする（押した管理者の JWT で更新するので、監査ログに管理者が残る）
  * 押せるのは有効な管理者だけ（管理会社・保守会社は 403）。
  */
 
@@ -316,8 +316,10 @@ export function createPushHandler(deps: PushDeps): (req: Request) => Promise<Res
           firstRow,
           rowCount,
         }));
+        // 済んだ行 = 反映が確定した行と、期間が終わったので取り込まなかった行（受け側の古い版には endedRowIndexes が無い）
         const applied = Array.isArray(status.appliedRowIndexes) ? status.appliedRowIndexes : [];
-        const { toMark, partial } = entriesFullyApplied(entryRows, applied);
+        const ended = Array.isArray(status.endedRowIndexes) ? status.endedRowIndexes : [];
+        const { toMark, partial } = entriesFullyApplied(entryRows, [...applied, ...ended]);
         const counts = { marked: 0, already: 0, changed: 0 };
         try {
           for (let i = 0; i < toMark.length; i += 10) {
