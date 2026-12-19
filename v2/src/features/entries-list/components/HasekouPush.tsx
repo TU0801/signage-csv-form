@@ -200,9 +200,10 @@ export function HasekouPushResult({ push }: { push: HasekouPush }) {
           {status?.counts && (
             <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
               {COUNT_ITEMS.map(({ key, label }) => (
-                <div key={key} className="flex items-baseline gap-1 whitespace-nowrap">
-                  <dt className="text-gray-600">{label}</dt>
-                  <dd className="tabular-nums text-right font-medium text-gray-900">{status.counts?.[key] ?? 0}</dd>
+                <div key={key} className="flex min-w-0 max-w-full items-baseline gap-1">
+                  {/* 狭い幅では見出しだけ折り返し、件数は切らさない */}
+                  <dt className="min-w-0 text-gray-600">{label}</dt>
+                  <dd className="shrink-0 whitespace-nowrap tabular-nums text-right font-medium text-gray-900">{status.counts?.[key] ?? 0}</dd>
                 </div>
               ))}
             </dl>
