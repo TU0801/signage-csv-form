@@ -111,12 +111,12 @@ test.describe('点検種別: ベンダー紐づけの反映（管理者のベン
     const vendorSel = page.locator('#adminVendorSelect');
     await expect(vendorSel).toBeVisible({ timeout: 15000 });
     await vendorSel.selectOption(VENDOR_BARAN);
-    await page.waitForTimeout(1200);
+    // 固定の待ち時間だと、通信の遅い CI で反映前に判定して落ちる。反映されるまで待つ
+    await expect(page.locator('#inspectionCategory')).toHaveValue('点検', { timeout: 15000 });
     await vendorSel.selectOption({ index: 0 }); // 「-- 保守会社を選択 --」に戻す
-    await page.waitForTimeout(1200);
 
     // 案内カテゴリは「全て」に戻り、点検種別は未選択
-    expect(await page.locator('#inspectionCategory').inputValue()).toBe('');
-    expect(await page.locator('#inspectionType').inputValue()).toBe('');
+    await expect(page.locator('#inspectionCategory')).toHaveValue('', { timeout: 15000 });
+    await expect(page.locator('#inspectionType')).toHaveValue('');
   });
 });
